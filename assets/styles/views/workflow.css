@@ -1,0 +1,280 @@
+/* The view "workflow". Every rule here starts with .v-workflow so it cannot touch another view.
+
+   A short head (the status, which loop, four facts), then a timeline with one bar per step on a
+   shared time axis, as on Temporal's own workflow page. Under it, closed until it is pressed:
+   "What it was started with", the settings and Temporal's own names.
+
+   CSS ideas used here, in plain words:
+   - A row carries two custom properties, --from and --to, set by the script: where its bar
+     starts and ends, in percent of the row. The bar and its label are placed from them.
+   - The script measures the labels in the browser and writes on each row where its label goes.
+   - repeating-linear-gradient draws stripes. The wait's bar is hatched with it. */
+
+.v-workflow {
+  --bar: 2.75rem;      /* the height of a bar */
+  --gap: 0.6rem;       /* the room between a bar and its label */
+  --state: var(--blue);
+}
+.v-workflow [data-state="running"], .v-workflow [data-state="working"] { --state: var(--blue); }
+.v-workflow [data-state="waiting"], .v-workflow [data-state="waited"] { --state: var(--amber); }
+.v-workflow [data-state="completed"] { --state: var(--green); }
+.v-workflow [data-state="failed"] { --state: var(--red); }
+
+/* The round mark of a state. A ring around it while the state is still going on. */
+.v-workflow .wf-dot { flex: none; display: inline-block; width: 0.65rem; height: 0.65rem; border-radius: 50%; background: var(--state); }
+.v-workflow [data-state="running"] > .wf-dot,
+.v-workflow [data-state="working"] > .wf-dot,
+.v-workflow [data-state="waiting"] > .wf-dot { box-shadow: 0 0 0 3px color-mix(in srgb, var(--state) 30%, transparent); }
+
+/* The answer. A small piece of the wait's bar sits before the words, so the eye ties them to the bar below. */
+.v-workflow .answer-figure { display: flex; align-items: center; gap: 0.25em; }
+.v-workflow .answer-swatch {
+  flex: none;
+  width: 0.5em;
+  height: 0.72em;
+  border: 2px dashed var(--amber);
+  border-radius: 0.2rem;
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--amber) 45%, transparent) 0 3px, transparent 3px 9px);
+}
+
+/* ---------- The head ---------- */
+.v-workflow .wf-head { padding: 1rem 1.1rem; border: 1.5px solid var(--line); border-radius: 0.2rem; background: var(--room); }
+.v-workflow .wf-title { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.9rem; }
+.v-workflow .wf-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.2rem 0.75rem 0.2rem 0.6rem;
+  border: 1.5px solid var(--state);
+  border-radius: 99rem;
+  font-size: var(--data);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.v-workflow .wf-loop { font-stretch: 78%; font-weight: 740; font-size: clamp(1.25rem, 3.2vw, 1.75rem); line-height: 1.1; }
+
+.v-workflow .wf-facts-list { display: flex; flex-wrap: wrap; gap: 0.5rem 2.25rem; margin: 0.9rem 0 0; }
+.v-workflow .wf-fact dt { color: var(--soft); font-size: var(--data); }
+.v-workflow .wf-fact dd { margin: 0; font-family: var(--mono); font-size: var(--normal); font-variant-numeric: tabular-nums; }
+/* A second, quieter line under a fact: how long after the page changed the loop started. */
+.v-workflow .wf-fact-more { display: block; color: var(--soft); font-size: var(--small); }
+
+/* The way from a wait to "How this part works" (the frame draws the button, panel.css). */
+.v-workflow .wf-lead { margin-left: 0.25rem; }
+
+/* "What it was started with": closed until it is pressed. A plain name on the left with its
+   code name small beside it, the value on the right. */
+.v-workflow .wf-more { margin-top: 1.25rem; border-top: 1px solid var(--line); }
+.v-workflow .wf-more summary { display: flex; align-items: center; gap: 0.4rem; min-height: 2.75rem; cursor: pointer; list-style: none; font-weight: 600; }
+.v-workflow .wf-more summary::-webkit-details-marker { display: none; }
+.v-workflow .wf-more-arrow { transition: transform 160ms; }
+.v-workflow .wf-more[open] .wf-more-arrow { transform: rotate(90deg); }
+.v-workflow .wf-input { display: grid; gap: 0; max-width: 48rem; margin: 0 0 0.5rem; border: 1px solid var(--line); background: var(--deep); font-size: var(--normal); }
+.v-workflow .wf-input div { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 0.25rem 1rem; padding: 0.4rem 0.75rem; }
+.v-workflow .wf-input div + div { border-top: 1px solid color-mix(in srgb, var(--line) 40%, transparent); }
+.v-workflow .wf-input dt { color: var(--soft); }
+.v-workflow .wf-input dd { margin: 0; font-family: var(--mono); font-size: var(--data); overflow-wrap: anywhere; }
+
+/* ---------- The timeline ---------- */
+.v-workflow .wf-timeline { margin-top: 1.5rem; }
+
+/* The workflow itself: a line from its start to its end (or to now), with a small mark at each end. */
+.v-workflow .wf-span { display: flex; align-items: center; gap: 0.6rem; font-family: var(--mono); font-size: var(--data); color: var(--soft); }
+.v-workflow .wf-span-end { display: inline-flex; align-items: center; gap: 0.45rem; white-space: nowrap; }
+.v-workflow .wf-span-end[data-state] { color: var(--text); }
+.v-workflow .wf-span-line { flex: 1; min-width: 1rem; height: 0; border-top: 2px solid var(--line); }
+
+.v-workflow .wf-plot { position: relative; }
+.v-workflow .wf-grid span { position: absolute; top: 0; bottom: 0; border-left: 1px solid color-mix(in srgb, var(--line) 28%, transparent); }
+/* The time of the wait, marked on the axis and by two faint guides behind all the rows: where on the time line it waited. */
+.v-workflow .wf-grid .wf-wait-band { border-left: 1px dashed color-mix(in srgb, var(--amber) 40%, transparent); border-right: 1px dashed color-mix(in srgb, var(--amber) 40%, transparent); background: color-mix(in srgb, var(--amber) 3%, transparent); }
+.v-workflow .wf-axis-wait { position: absolute; bottom: -2px; height: 3px; background: var(--amber); }
+.v-workflow .wf-rows { position: relative; display: grid; gap: 0.4rem; margin: 0; padding: 0.7rem 0 0.3rem; list-style: none; overflow: hidden; }
+.v-workflow .wf-row { position: relative; height: var(--bar); }
+
+/* A bar: one try of a step. Outlined in the system's own hue. Never thinner than half a rem, so a short step can be seen. */
+.v-workflow .wf-bar {
+  position: absolute;
+  bottom: 0;
+  /* --left and --width come from the script. A bar at the very end is kept inside the row. */
+  left: min(var(--left), calc(100% - 0.5rem));
+  width: var(--width);
+  height: var(--bar);
+  min-width: 0.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  overflow: hidden;
+  border: 1.5px solid var(--line);
+  border-radius: 0.2rem;
+  background: var(--raised);
+}
+/* A step that is running now: open at its right end, with the blue working mark there. */
+.v-workflow .wf-bar[data-state="working"] { padding-right: 0.5rem; border-color: var(--state); border-right-style: dashed; }
+/* A try that failed: red, dashed, with the word on it. */
+.v-workflow .wf-bar[data-state="failed"] { justify-content: flex-start; border-color: var(--state); border-style: dashed; background: none; }
+.v-workflow .wf-bar-words { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0 0.5rem; overflow: hidden; color: var(--state); font-size: var(--data); white-space: nowrap; text-overflow: ellipsis; }
+/* The time a step spent in the queue before a worker took it: a dotted lead-in. */
+.v-workflow .wf-queue { left: var(--left); height: 0; bottom: calc(var(--bar) / 2); min-width: 0; border: 0; border-top: 2px dotted var(--line); border-radius: 0; background: none; }
+
+/* The wait for a person: one long bar, amber, dashed and hatched, with the amber round mark at its start. */
+.v-workflow .wf-row[data-is="wait"] .wf-bar {
+  justify-content: flex-start;
+  padding-left: 0.55rem;
+  border: 2px dashed var(--state);
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--amber) 26%, transparent) 0 4px, transparent 4px 12px);
+}
+.v-workflow .wf-row[data-is="wait"] .wf-name { font-weight: 700; }
+
+/* A point in time: a person's answer (round, in the people's hue), or an event this view has no drawing for. */
+.v-workflow .wf-row[data-is="answer"] { --gap: 1.9rem; }
+.v-workflow .wf-row[data-is="mark"] { --gap: 1.4rem; }
+.v-workflow .wf-point { position: absolute; left: clamp(0.95rem, var(--left), calc(100% - 0.95rem)); bottom: calc((var(--bar) - 1.9rem) / 2); width: 1.9rem; height: 1.9rem; transform: translateX(-50%); display: grid; place-items: center; border: 1.5px solid var(--orchid); border-radius: 50%; background: var(--orchid-ground); color: var(--orchid); }
+.v-workflow .wf-row[data-is="mark"] .wf-point { bottom: calc((var(--bar) - 0.8rem) / 2); width: 0.8rem; height: 0.8rem; transform: translateX(-50%) rotate(45deg); border-color: var(--soft); border-radius: 0; background: var(--room); }
+.v-workflow .wf-answer { color: var(--orchid); }
+
+/* The label: the plain name, and how long the step took and what came back ("the facts").
+   The script writes two things on a row:
+   data-name   "beside" (name and facts together, beside the bar), "on" (the name is on the bar),
+               "above" (the name has its own line above the bar, on a phone)
+   data-place  where the piece beside the bar goes: "after" the bar, "before" it, or "on" it */
+.v-workflow .wf-label {
+  position: absolute;
+  bottom: 0;
+  height: var(--bar);
+  left: max(calc(var(--to) + var(--gap)), calc(var(--from) + 0.5rem + var(--gap)));
+  max-width: calc(100% - var(--to) - var(--gap));
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.v-workflow .wf-row[data-place="before"] .wf-label { left: auto; right: calc(100% - var(--from) + var(--gap)); max-width: calc(var(--from) - var(--gap)); align-items: flex-end; }
+.v-workflow .wf-name, .v-workflow .wf-facts { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.v-workflow .wf-name { font-size: var(--normal); font-weight: 600; }
+.v-workflow .wf-facts { font-family: var(--mono); font-size: var(--small); color: var(--soft); font-variant-numeric: tabular-nums; }
+.v-workflow .wf-facts > * + * { margin-left: 0.75em; }
+.v-workflow .wf-time { color: var(--text); font-weight: 600; }
+.v-workflow .wf-returned .icon { margin-right: 0.4em; }
+.v-workflow .wf-retry { margin-left: 0.6em; padding: 0 0.4em; border: 1px solid var(--text); border-radius: 0.2rem; font-family: var(--mono); font-size: var(--small); font-weight: 400; white-space: nowrap; }
+.v-workflow .wf-retry .icon { margin-right: 0.3em; }
+/* Words only for a screen reader: the bars themselves are hidden from it. */
+.v-workflow .wf-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* For a moment the script lets every piece take its full width, to read that width. */
+.v-workflow .wf-row[data-name="measure"] .wf-label { max-width: none; align-items: flex-start; }
+.v-workflow .wf-row[data-name="measure"] .wf-name,
+.v-workflow .wf-row[data-name="measure"] .wf-facts { max-width: none; }
+
+/* The name on the bar, or above it: then the name and the facts are placed each on their own. */
+.v-workflow .wf-row[data-name="on"] .wf-label,
+.v-workflow .wf-row[data-name="above"] .wf-label { display: contents; }
+.v-workflow .wf-row[data-name="on"] .wf-name { position: absolute; top: 50%; left: calc(var(--from) + 0.75rem); max-width: none; transform: translateY(-50%); }
+/* On the hatched bar of the wait, the name sits on a plain plate so it stays readable. */
+.v-workflow .wf-row[data-name="on"][data-is="wait"] .wf-name { left: calc(var(--from) + 1.7rem); padding: 0.1rem 0.5rem; background: var(--room); border-radius: 0.2rem; }
+.v-workflow .wf-row[data-name="above"] { height: auto; padding-bottom: calc(var(--bar) + 0.2rem); }
+.v-workflow .wf-row[data-name="above"] .wf-name { display: block; white-space: normal; }
+.v-workflow .wf-row[data-name="on"] .wf-facts,
+.v-workflow .wf-row[data-name="above"] .wf-facts {
+  position: absolute;
+  bottom: 0;
+  height: var(--bar);
+  left: max(calc(var(--to) + var(--gap)), calc(var(--from) + 0.5rem + var(--gap)));
+  max-width: calc(100% - var(--to) - var(--gap));
+  line-height: var(--bar);
+  white-space: nowrap;
+}
+.v-workflow .wf-row[data-name="above"][data-place="on"] .wf-facts { left: calc(var(--from) + 0.6rem); max-width: none; }
+.v-workflow .wf-row[data-name="above"][data-place="on"][data-is="wait"] .wf-facts { left: calc(var(--from) + 1.6rem); padding: 0 0.4rem; height: auto; bottom: 0.3rem; line-height: 1.3rem; background: var(--room); }
+.v-workflow .wf-row[data-name="on"][data-place="before"] .wf-facts,
+.v-workflow .wf-row[data-name="above"][data-place="before"] .wf-facts { left: auto; right: calc(100% - var(--from) + var(--gap)); max-width: calc(var(--from) - var(--gap)); }
+
+/* A step that is scheduled and not started: its label sits on the dotted line, on a plain plate. */
+.v-workflow .wf-row[data-queued] .wf-label { left: calc(var(--from) + 0.75rem); max-width: calc(100% - var(--from) - 0.75rem); padding: 0 0.5rem; background: var(--pane); }
+.v-workflow .wf-row[data-queued][data-name="above"] .wf-facts { padding: 0 0.4rem; background: var(--pane); }
+
+/* The right end of the axis says how long the whole thing is. */
+.v-workflow .wf-axis-end { right: 0; padding: 0 0.25rem 0 0; border-left: 0; border-right: 1px solid var(--line); color: var(--text); }
+
+/* A narrow timeline (a phone): lower bars, a little more room between the rows. */
+.v-workflow .wf-chart[data-narrow="true"] { --bar: 1.9rem; }
+.v-workflow .wf-chart[data-narrow="true"] .wf-rows { gap: 0.65rem; }
+
+/* The recorded picture of Temporal's own page is tall. Show its top, and the whole of it on a click. */
+.v-workflow .recorded-picture { display: grid; grid-template-columns: minmax(0, 22rem) 1fr; align-items: end; gap: 0.5rem 1rem; margin-top: 1.75rem; }
+.v-workflow .recorded-picture a { display: block; max-height: 13rem; overflow: hidden; border: 1px solid var(--line); }
+.v-workflow .recorded-picture img { border: 0; }
+.v-workflow .recorded-picture figcaption { margin: 0; max-width: 24rem; }
+
+/* A running step breathes slowly. With reduced motion it is simply on. */
+@keyframes v-workflow-breathe { 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: no-preference) {
+  .v-workflow [data-state="working"] > .wf-dot,
+  .v-workflow [data-state="running"] > .wf-dot,
+  .v-workflow [data-state="waiting"] > .wf-dot { animation: v-workflow-breathe 1.6s ease-in-out infinite; }
+}
+
+/* ---------- On a phone ---------- */
+/* The timeline's own phone layout is above (data-narrow, data-name="above"). Here: a setting's value goes under its name. */
+@media (max-width: 44rem) {
+  .v-workflow .wf-input div { grid-template-columns: minmax(0, 1fr); }
+  .v-workflow .recorded-picture { grid-template-columns: 1fr; }
+}
+
+/* ---------- What is special about one loop (task 004) ---------- */
+
+/* Two more states. "stalled": Temporal holds the routine, and no worker runs it. Grey, the light for "stopped". */
+.v-workflow [data-state="stalled"], .v-workflow [data-state="gap"] { --state: var(--grey); }
+.v-workflow [data-state="lost"] { --state: var(--red); }
+
+/* A tab says its loop and, smaller, how the loop stands. */
+.v-workflow .wf-tab-word { margin-left: 0.6em; font-family: var(--mono); font-size: var(--small); font-weight: 400; opacity: 0.85; }
+
+/* The notes under the head: a short label on the left, one bold sentence and a few quiet words.
+   A thin mark in the color of the note's state stands before the sentence, with the label as its word. */
+.v-workflow .wf-notes { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.55rem 1.25rem; margin: 0.75rem 0 0; padding: 0.8rem 1.1rem; border: 1px solid var(--line); border-radius: 0.2rem; }
+.v-workflow .wf-note { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: baseline; }
+.v-workflow .wf-note dt { display: flex; align-items: center; gap: 0.5rem; color: var(--soft); font-size: var(--small); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; }
+.v-workflow .wf-note dt::before { content: ""; width: 0.55rem; height: 0.55rem; border: 1.5px solid var(--line); }
+.v-workflow .wf-note[data-state] dt::before { border-color: var(--state); background: var(--state); }
+.v-workflow .wf-note[data-state="completed"] dt::before, .v-workflow .wf-note[data-state="waiting"] dt::before { border-radius: 50%; }
+.v-workflow .wf-note dd { margin: 0; max-width: 54rem; }
+.v-workflow .wf-note-words { margin-left: 0.5em; color: var(--soft); font-size: var(--normal); }
+.v-workflow .wf-mono { font-family: var(--mono); font-size: 0.8125em; font-variant-numeric: tabular-nums; }
+/* The decision's number and time stay whole on one line. */
+.v-workflow .wf-note-words .wf-mono { display: inline-block; }
+
+/* The try a dead worker left behind: red and dashed like a failed try, closed by a solid red end where the worker died. */
+.v-workflow .wf-bar[data-state="lost"] { justify-content: flex-end; border-color: var(--state); border-style: dashed; border-right: 3px solid var(--state); background: none; }
+/* The time with no worker: grey and hatched. Nothing ran here. */
+.v-workflow .wf-bar[data-state="gap"] {
+  justify-content: flex-start;
+  border: 1.5px dashed var(--state);
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--grey) 30%, transparent) 0 4px, transparent 4px 12px);
+}
+.v-workflow .wf-bar[data-state="gap"] .wf-bar-words { margin-left: 0.4rem; padding: 0.05rem 0.4rem; border-radius: 0.2rem; background: var(--pane); color: var(--soft); }
+
+/* A step that finished and brought back "failed": the bar is done, its news is bad. Red outline, and the word is in the facts. */
+.v-workflow .wf-row[data-verdict="failed"] .wf-bar[data-state="done"] { border-color: var(--red); background: color-mix(in srgb, var(--red) 14%, transparent); }
+.v-workflow .wf-row[data-verdict="failed"] .wf-returned { color: var(--red); }
+
+/* Whose step it is, where two models worked on one loop: a small outlined word before the name. */
+.v-workflow .wf-by { margin-right: 0.6em; padding: 0.05em 0.45em; border: 1px solid var(--line); border-radius: 0.2rem; font-family: var(--mono); font-size: var(--small); font-weight: 400; white-space: nowrap; vertical-align: 0.1em; }
+.v-workflow .wf-by[data-by="stronger"] { border-color: var(--text); background: var(--text); color: var(--room); font-weight: 700; }
+.v-workflow .wf-model { color: var(--text); }
+
+/* The moment the stronger model is called in: a square mark with an arrow up, on the time line. */
+.v-workflow .wf-row[data-kind="escalation"] { --gap: 1.6rem; }
+.v-workflow .wf-row[data-kind="escalation"] .wf-point { bottom: calc((var(--bar) - 1.7rem) / 2); width: 1.7rem; height: 1.7rem; transform: translateX(-50%); border-color: var(--text); border-radius: 0.2rem; background: var(--text); color: var(--room); }
+.v-workflow .wf-row[data-kind="escalation"] .wf-name { font-weight: 700; }
+
+/* On a wide timeline, a name that got its own line above its bar starts where the bar starts. */
+.v-workflow .wf-chart[data-narrow="false"] .wf-row[data-name="above"] .wf-name { margin-left: min(var(--from), 45%); }
+
+@media (max-width: 44rem) {
+  .v-workflow .wf-notes { grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
+  .v-workflow .wf-note { grid-template-columns: minmax(0, 1fr); gap: 0.15rem; }
+  .v-workflow .wf-note-words { display: block; margin-left: 0; }
+}

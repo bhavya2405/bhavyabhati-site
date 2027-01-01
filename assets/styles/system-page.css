@@ -1,0 +1,233 @@
+/* This page's own styles. Every rule starts with .system-page. The shared pieces are in pages.css.
+
+   The page "How it is built" (assets/scripts/system-page.js). Its picture is "The whole system"
+   of the rest of the site, drawn by system-blocks.js and styled by system-blocks.css: the same
+   eight groups, cards and lines (task 014). This file adds only what this page does with it:
+   a chosen card, the cards it is joined to, the quiet ones, and the chosen part's own lines.
+
+   What is here, in this order:
+     the head        two columns on a wide screen: the words, and the three counts beside them
+     the explorer    the search field, the status line, the picture, the chosen part's facts
+     the picture     what a chosen part changes in it, and its own lines
+     the facts       the panel under the picture, and the list of facts in it
+     where it runs   the laptop with what runs on it, and what is outside it
+     on a phone
+
+   CSS ideas used here, in plain words:
+   - A custom property (--hue) is a named value, set once and read by several rules.
+   - color-mix(in srgb, COLOR 40%, transparent) is COLOR with less opacity. Every color here is
+     a named color of site.css, whole or thinned like this.
+   - clip-path cuts an element to a shape. It makes the cut corner of a thing of the outside
+     world. The slanted piece of the outline is drawn back in as a thin stripe of a gradient.
+   - An attribute the script sets (`aria-pressed`, `data-quiet`, `data-link`) is what a rule
+     here reads. The script never sets a colour.
+   - "@media (max-width: 46rem)" holds the rules for a phone. */
+
+/* ---- The head. On a wide screen the three counts stand beside the words, so the picture is close.
+        Each count is a way into the page: the words under the number are a link to that place. ---- */
+
+.system-page .head-side { display: grid; gap: 0.6rem; justify-items: start; }
+.system-page .head-side .stat-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 1rem 1.5rem; }
+.system-page .head-side .stat a { color: var(--text); }
+@media (max-width: 30rem) {
+  .system-page .head-side .stat-row { grid-template-columns: minmax(0, 1fr); }
+}
+@media (min-width: 60rem) {
+  .system-page .page-head { grid-template-columns: minmax(0, 1fr) minmax(0, 30rem); grid-template-rows: auto auto 1fr; column-gap: 3rem; padding-bottom: 2rem; }
+  .system-page .page-head > * { grid-column: 1; }
+  .system-page .page-head > .head-side { grid-column: 2; grid-row: 1 / span 3; align-self: end; }
+}
+
+/* ---- The explorer: the picture's section. It is wider than the page's text column, because
+        the picture needs the room: as wide as "Watch it run" gives it. ---- */
+
+.system-page .map-section {
+  /* As wide as the window allows, up to 80rem, and centered on the page's column. */
+  margin-inline: min(0px, calc((100% - min(100vw - 3rem, 80rem)) / 2));
+}
+.system-page .explore { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.8rem; }
+.system-page .explore > * { min-width: 0; margin: 0; }
+.system-page .explore .search { max-width: 28rem; }
+
+/* The line over the picture: what it shows now, and what the two kinds of line mean. */
+.system-page .map-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.35rem 1.5rem; min-height: 1.75rem; }
+.system-page .map-status { font-size: var(--normal); }
+.system-page .map-key { display: flex; flex-wrap: wrap; gap: 0.25rem 1.1rem; font-size: var(--small); color: var(--soft); }
+.system-page .key-item { display: inline-flex; align-items: center; gap: 0.5rem; }
+.system-page .key-line { width: 1.75rem; border-top: 2px solid var(--text); }
+.system-page .key-line.in { border-top: 1.5px dashed var(--soft); }
+
+/* ---- The picture, where a part is chosen. Nothing is chosen when the page opens: every card
+        then looks the same. A card here is a button that is chosen, so it shows "pressed". ---- */
+
+/* The chosen card: a lighter inside and a bright outline. */
+.system-page .sys-card[aria-pressed="true"] { border: 2px solid var(--text); padding: 0 calc(var(--side) - 1px); background: var(--lift); color: var(--text); font-weight: 700; }
+/* A card the chosen part talks to has a bright solid outline. One that talks to it has a dashed
+   one. The same two looks as the two kinds of line. */
+.system-page .sys-card:is([data-link="to"], [data-link="both"]) { border-color: var(--text); }
+.system-page .sys-card[data-link="from"] { border-style: dashed; border-color: var(--soft); }
+/* Quiet: not the chosen part and not joined to it, or not found by the search. */
+.system-page .sys-card[data-quiet="true"] { border-color: color-mix(in srgb, var(--line) 28%, transparent); color: color-mix(in srgb, var(--soft) 55%, transparent); }
+.system-page .sys-card[data-quiet="true"]:hover { border-color: var(--text); color: var(--text); }
+/* While a part's own lines are drawn, the lines between the groups step back. */
+.system-page .sys-picture:is([data-chosen="true"], [data-finding="true"]) .sys-lines { opacity: 0.22; }
+/* The chosen part's lines, drawn by the script in one SVG over the picture. */
+.system-page .sys-wires { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.system-page .wire { fill: none; stroke: var(--text); stroke-width: 2; }
+.system-page .wire.in { stroke: var(--soft); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.system-page .wire-head { fill: var(--text); }
+.system-page .wire-head.in { fill: var(--soft); }
+
+/* ---- The facts of the chosen part, under the picture. It is there only while a part is
+        chosen. It has the look of an opened box of the chain (.level2 in chain.css): an outline
+        in the line colour on the panel's ground, square for the system, round for the people,
+        dashed for the outside world. ---- */
+
+.system-page .facts { border: 1.5px solid var(--line); border-radius: 0.2rem; background: var(--pane); scroll-margin: 5rem 0 1rem; }
+.system-page .facts[hidden] { display: none; }
+.system-page .facts[data-belongs="people"] { border-radius: 1.1rem; }
+.system-page .facts[data-belongs="world"] { border-style: dashed; }
+.system-page .facts-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem; border-bottom: 1px solid color-mix(in srgb, var(--line) 45%, transparent); }
+.system-page .facts-badge { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border: 1.5px solid var(--line); border-radius: 0.2rem; }
+.system-page .facts-badge .icon { width: 1.3rem; height: 1.3rem; }
+.system-page .facts-name { font-size: 1.5rem; }
+.system-page .facts-name:focus-visible { outline-offset: 4px; }
+.system-page .facts-close { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 2.5rem; font-size: var(--normal); }
+.system-page .facts-close .icon { width: 1rem; height: 1rem; }
+/* The facts in columns where there is room: what it does first, then the rest. */
+.system-page .facts-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 1rem 2rem; padding: 0.9rem 1rem 1.1rem; }
+.system-page .facts-body > * { min-width: 0; margin: 0; }
+.system-page .facts-first { display: grid; align-content: start; gap: 0.6rem; }
+.system-page .facts-what { max-width: 54ch; font-size: var(--normal); line-height: 1.45; }
+.system-page .facts-body > .disclosure, .system-page .facts-body > .source { grid-column: 1 / -1; }
+
+/* The list of facts. */
+.system-page .fact-marks { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.system-page .fact { display: grid; align-content: start; gap: 0.3rem; min-width: 0; }
+.system-page .fact h4 { font-family: var(--mono); font-stretch: 100%; font-size: var(--small); font-weight: 400; line-height: 1.4; letter-spacing: 0.06em; text-transform: uppercase; color: var(--soft); }
+.system-page .fact p { font-size: var(--normal); line-height: 1.45; }
+.system-page .fact p.mono { font-size: var(--data); line-height: 1.5; overflow-wrap: anywhere; }
+
+/* The commands, the address and the files of a part: one line that opens (the kit's .disclosure), inside the facts. */
+.system-page .facts .disclosure > summary { padding-inline: 0.75rem; font-size: var(--normal); }
+.system-page .facts .disclosure-body { display: grid; gap: 0.9rem; padding: 0.75rem; }
+.system-page .facts .disclosure-body > * { margin-top: 0; }
+
+/* The pictures of the dashboard: a short list of buttons. Each opens its picture large, in place. */
+.system-page .picture-links { display: grid; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
+.system-page .picture-link {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 0.2rem;
+  background: var(--room);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--normal);
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 160ms, border-color 160ms;
+}
+.system-page .picture-link .icon { width: 1rem; height: 1rem; margin-top: 0.1rem; color: var(--line); }
+.system-page .picture-link:hover { border-color: var(--text); background: var(--raised); }
+
+/* A link to another part: a small outlined button with the part's icon and name. Pressing it chooses that part. */
+.system-page .part-links { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.system-page .part-link {
+  --hue: var(--line);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2rem;
+  padding: 0.15rem 0.6rem;
+  border: 1px solid var(--hue);
+  border-radius: 0.2rem;
+  background: var(--room);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--normal);
+  cursor: pointer;
+  transition: background-color 160ms, border-color 160ms;
+}
+.system-page .part-link .icon { width: 0.95rem; height: 0.95rem; color: var(--hue); }
+.system-page .part-link:hover { border-color: var(--text); background: var(--raised); }
+
+/* ---- Where it all runs: the laptop as one walled pane, with the kinds of piece side by side
+        inside it. What is outside the laptop is in sea, beside it. ---- */
+
+.system-page .runs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 17rem); gap: 1.25rem; }
+.system-page .runs-laptop, .system-page .runs-outside { display: grid; align-content: start; justify-items: start; gap: 1rem; padding: 0.8rem 1.1rem 1.1rem; }
+.system-page .runs-laptop {
+  --rule: color-mix(in srgb, var(--line) 13%, transparent);
+  border: 2px solid var(--line);
+  background:
+    linear-gradient(var(--rule) 1px, transparent 1px) 0 0 / 0.875rem 0.875rem,
+    linear-gradient(to right, var(--rule) 1px, transparent 1px) 0 0 / 0.875rem 0.875rem,
+    var(--pane);
+}
+.system-page .runs-outside {
+  --dots: color-mix(in srgb, var(--sea) 45%, transparent);
+  border: 2px solid transparent;
+  background: radial-gradient(circle, var(--dots) 1px, transparent 1.5px) 0 0 / 0.875rem 0.875rem, linear-gradient(to right, var(--sea-ground), transparent 135%);
+}
+.system-page .runs-laptop .plate { background: var(--line); color: var(--deep); }
+.system-page .runs-outside .plate { background: var(--sea); color: var(--deep); }
+.system-page .runs-kinds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.1rem; width: 100%; }
+.system-page .runs-kind { display: grid; align-content: start; gap: 0.5rem; width: 100%; min-width: 0; }
+.system-page .runs-kind-name { display: flex; align-items: center; gap: 0.5rem; font-family: var(--sans); font-stretch: 100%; font-size: var(--small); font-weight: 700; line-height: 1.3; letter-spacing: 0.07em; text-transform: uppercase; color: var(--soft); }
+.system-page .runs-kind-name::after { content: ""; flex: 1; order: 1; border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
+/* How many pieces of this kind: a figure at the end of the rule. */
+.system-page .runs-count { order: 2; font-stretch: 78%; font-weight: 740; font-size: 1.5rem; line-height: 1; letter-spacing: 0; color: var(--text); font-variant-numeric: tabular-nums; }
+.system-page .runs-pieces { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+/* A piece is a button: it leads to its part in the picture. */
+.system-page .piece { display: grid; gap: 0.15rem; width: 100%; min-height: 2.75rem; align-content: center; color: var(--text); font: inherit; text-align: left; transition: background-color 160ms, border-color 160ms; padding: 0.5rem 0.65rem 0.55rem; border: 1.5px solid var(--line); border-radius: 0.2rem; background: var(--room); }
+.system-page .piece strong { font-size: var(--normal); line-height: 1.3; }
+/* A piece's second name, from the brackets in the data: the container's name, or what it stands in for. */
+.system-page .piece-also { font-size: var(--data); line-height: 1.35; color: var(--soft); overflow-wrap: anywhere; }
+.system-page button.piece { cursor: pointer; }
+.system-page .runs-laptop button.piece:hover { border-color: var(--text); background: var(--raised); }
+.system-page .runs-outside button.piece:hover { color: var(--sea); }
+.system-page .runs-outside .piece {
+  --cut: 0.7rem;
+  padding-right: 0.9rem;
+  border-color: var(--sea);
+  border-radius: 0;
+  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%);
+  background: linear-gradient(to top right, transparent calc(50% - 1.5px), var(--sea) calc(50% - 1.5px), var(--sea) calc(50% + 1.5px), transparent calc(50% + 1.5px)) top right / var(--cut) var(--cut) no-repeat border-box, var(--room);
+}
+/* In the table of pieces, on a phone: a command and an address are long, so each takes a whole row of the card.
+   In the table of what each part would need, the sentence takes the whole row too. */
+@media (max-width: 46rem) {
+  .system-page .table.stack td:nth-child(n + 3) { grid-column: 1 / -1; }
+  .system-page #in-production .table.stack td { grid-column: 1 / -1; }
+}
+.system-page .limits { display: grid; gap: 0.6rem; margin: 0; padding-left: 1.2rem; font-size: var(--normal); }
+/* After a limit: the way to the part whose facts say more about it. */
+.system-page .limit-part { display: inline-flex; align-items: center; gap: 0.4rem; margin-left: 0.6rem; font-family: var(--mono); font-size: var(--small); color: var(--soft); white-space: nowrap; }
+.system-page .limit-part .part-link { font-family: var(--sans); }
+/* In the table of what each part would need in production, the part's name is its link. */
+.system-page .table th .part-link { white-space: nowrap; }
+
+/* ---- Narrower than a laptop: the kinds of piece stand one under the other. ---- */
+@media (max-width: 60rem) {
+  .system-page .runs { grid-template-columns: minmax(0, 1fr); }
+  .system-page .runs-kinds { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---- On a phone. ---- */
+@media (max-width: 46rem) {
+  .system-page .map-section { margin-inline: 0; }
+  .system-page .facts-head { grid-template-columns: auto minmax(0, 1fr); }
+  .system-page .facts-close { grid-column: 1 / -1; justify-self: start; min-height: 2.75rem; }
+  .system-page .part-link { min-height: 2.75rem; }
+}
+/* A touch screen of any width: a finger needs 44 px. */
+@media (pointer: coarse) {
+  .system-page .part-link { min-height: 2.75rem; }
+}

@@ -1,0 +1,164 @@
+/* The view "api-test". Every rule here starts with .v-api-test so it cannot touch another view.
+
+   The layout is an API console: each test call is one row, with what was sent on the left
+   (the system's side, a dark well with square corners) and what came back on the right (the
+   API's side, in the outside world's hue, sea, with a cut corner).
+
+   CSS ideas used here, in plain words:
+   - grid: a row is cut into three columns (sent, the arrow, came back). Every row uses the
+     same columns, so the panes line up down the page.
+   - color-mix(a, b): one named color with some of it taken away, for a faint tint.
+   - clip-path: cuts a corner off a box. A thin slanted line is then drawn where the cut is. */
+
+/* ---- More than one test: a tab per test. A tab says how the test ended (the mark and a word), and whose spec it was. ---- */
+.v-api-test .tab { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0.15rem; padding-block: 0.4rem; text-align: left; line-height: 1.2; }
+.v-api-test .test-tab-name { display: inline-flex; align-items: center; gap: 0.45rem; font-weight: 700; }
+.v-api-test .test-tab-about { padding-left: 1.15rem; font-family: var(--mono); font-size: var(--small); font-weight: 400; opacity: 0.85; }
+/* On the chosen (light) tab the mark keeps its shape and takes a dark outline, so it still reads. */
+.v-api-test .tab[aria-pressed="true"] .mark { outline: 1.5px solid var(--room); }
+.v-api-test .answer-words.none { max-width: 34rem; }
+
+/* ---- The answer ---- */
+.v-api-test .answer { align-items: center; gap: 0.5rem 1.5rem; margin-bottom: 1rem; }
+.v-api-test .verdict { display: flex; align-items: center; gap: 0.28em; margin: 0; }
+.v-api-test .verdict-mark { width: 0.42em; height: 0.42em; flex: none; }
+.v-api-test .verdict.ok .verdict-mark { border-radius: 50%; background: var(--green); }
+.v-api-test .verdict.refused .verdict-mark { background: var(--red); }
+.v-api-test .answer-words { max-width: 44rem; }
+.v-api-test .tally-line { color: var(--text); font-size: var(--large); font-weight: 700; line-height: 1.25; }
+.v-api-test .why { margin-top: 0.35rem; font-size: var(--normal); line-height: 1.4; }
+
+/* The small mark of a state: round is accepted, square is refused. */
+.v-api-test .mark { display: inline-block; width: 0.7rem; height: 0.7rem; flex: none; }
+.v-api-test .mark.ok { border-radius: 50%; background: var(--green); }
+.v-api-test .mark.refused { background: var(--red); }
+
+/* ---- The console ---- */
+.v-api-test .console { --columns: minmax(0, 1.55fr) 4rem minmax(0, 1fr); display: grid; gap: 0.6rem; }
+
+/* The names of the two sides, above the rows. Their padding is the same as a group's, so they line up. */
+.v-api-test .sides { display: grid; grid-template-columns: var(--columns); padding: 0 0.85rem; font-size: var(--data); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.v-api-test .side { display: flex; align-items: center; gap: 0.4rem; }
+.v-api-test .side-sent { color: var(--soft); }
+.v-api-test .side-back { color: var(--sea); }
+
+/* A group of pairs. The group whose requests were refused is framed in red. */
+.v-api-test .group { padding: 0.5rem 0.75rem 0.7rem; border: 2px solid transparent; border-left-color: var(--line); background: color-mix(in srgb, var(--deep) 35%, transparent); }
+.v-api-test .group.breaks { border-color: var(--red); background: color-mix(in srgb, var(--red) 7%, transparent); }
+.v-api-test .group-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.15rem 1rem; margin-bottom: 0.5rem; }
+.v-api-test .group-head h3 { display: flex; align-items: center; gap: 0.4rem; font-size: var(--large); }
+.v-api-test .group.holds h3 .icon { color: var(--green); }
+.v-api-test .group.breaks h3 .icon { color: var(--red); }
+.v-api-test .group-what { flex: 1 1 14rem; color: var(--soft); font-size: var(--normal); }
+.v-api-test .group.breaks .group-what { color: var(--text); }
+.v-api-test .now-breaks { color: var(--red); }
+.v-api-test .still-works { color: var(--text); }
+.v-api-test .group-tally { display: flex; align-items: center; gap: 0.5rem; font-size: var(--normal); font-weight: 700; }
+.v-api-test .marks { display: inline-flex; gap: 0.25rem; }
+
+.v-api-test .pairs { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+.v-api-test .pair { display: grid; grid-template-columns: var(--columns); align-items: stretch; }
+
+/* ---- What was sent: the system's side ---- */
+.v-api-test .sent { min-width: 0; border: 1.5px solid var(--line); border-radius: 0.2rem; background: var(--deep); font-family: var(--mono); font-size: var(--data); }
+.v-api-test .request-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.6rem; padding: 0.3rem 0.7rem; border-bottom: 1px solid color-mix(in srgb, var(--line) 50%, transparent); }
+.v-api-test .method { padding: 0 0.4rem; border: 1px solid var(--text); font-weight: 700; }
+.v-api-test .path { font-size: var(--normal); font-weight: 700; overflow-wrap: anywhere; }
+.v-api-test .path-tag { padding: 0 0.4rem; border: 1px dashed var(--red); color: var(--red); font-family: var(--sans); font-size: var(--small); font-weight: 700; }
+.v-api-test .how-much { margin-left: auto; font-family: var(--sans); font-size: var(--normal); color: var(--text); }
+
+.v-api-test .body { display: grid; padding: 0.3rem 0; line-height: 1.5; }
+.v-api-test .brace { padding: 0 0.7rem; color: var(--soft); }
+.v-api-test .field { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 1rem; padding: 0 0.7rem 0 1.7rem; border-left: 3px solid transparent; color: var(--soft); }
+.v-api-test .field[hidden] { display: none; }
+.v-api-test .field-text { min-width: 0; overflow-wrap: anywhere; }
+.v-api-test .field.marked { background: var(--raised); color: var(--text); font-weight: 700; }
+.v-api-test .field.marked.added { border-left-color: var(--green); }
+.v-api-test .field.marked.removed { border-left-color: var(--red); }
+.v-api-test .field.marked.type_changed { border-left-color: var(--text); }
+.v-api-test .field-tag { flex: none; font-family: var(--sans); font-size: var(--data); font-weight: 700; }
+/* The changed name takes its state's color, so the eye ties it to the API's answer on the right. */
+.v-api-test .added .field-tag, .v-api-test .added .field-name { color: var(--green); }
+.v-api-test .removed .field-tag, .v-api-test .removed .field-name { color: var(--red); }
+.v-api-test .added .field-tag::before { content: "+ "; }
+.v-api-test .removed .field-tag::before { content: "- "; }
+
+/* "show all fields": a small button on its own line of the body. */
+.v-api-test .more { display: inline-flex; align-items: center; justify-self: start; gap: 0.3rem; margin-left: 1.45rem; padding: 0.1rem 0.4rem; border: 0; background: none; color: var(--soft); font-family: var(--sans); font-size: var(--data); text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
+.v-api-test .more:hover { background: var(--lift); color: var(--text); }
+
+/* ---- The arrow between the two ---- */
+.v-api-test .wire { display: flex; align-items: center; color: var(--line); }
+.v-api-test .wire::before { content: ""; flex: 1; height: 2px; margin-right: -0.6rem; background: currentColor; }
+.v-api-test .wire .icon { width: 1.5rem; height: 1.5rem; }
+.v-api-test .wire-down { display: none; }
+
+/* ---- What came back: the API's side, in sea, with a cut corner ---- */
+.v-api-test .came-back {
+  --cut: 0.9rem;
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: center;
+  gap: 0.3rem 1rem;
+  min-width: 0;
+  padding: 0.5rem 1rem;
+  border: 1.5px solid var(--sea);
+  background: var(--sea-ground);
+  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%);
+}
+/* The slanted line along the cut corner. */
+.v-api-test .came-back::after {
+  content: "";
+  position: absolute;
+  top: -1.5px;
+  right: -1.5px;
+  width: var(--cut);
+  height: var(--cut);
+  background: linear-gradient(to top right, transparent calc(50% - 1px), var(--sea) calc(50% - 1px), var(--sea) calc(50% + 1.5px), transparent calc(50% + 1.5px));
+}
+.v-api-test .status { font-stretch: 78%; font-weight: 740; font-size: 3rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.v-api-test .outcome { display: flex; align-items: center; gap: 0.45rem; font-size: var(--large); font-weight: 700; }
+.v-api-test .outcome .mark { width: 0.8rem; height: 0.8rem; }
+.v-api-test .pair.ok .outcome { color: var(--green); }
+.v-api-test .pair.refused .outcome, .v-api-test .pair.refused .status { color: var(--red); }
+/* The API's reason: the loudest thing in a refused row. It takes a line of its own. */
+.v-api-test .error { flex-basis: 100%; padding: 0.3rem 0.6rem; border-left: 4px solid var(--red); background: color-mix(in srgb, var(--red) 14%, transparent); font-family: var(--mono); font-size: var(--large); font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.v-api-test .error-name { color: var(--red); }
+
+/* A pane's own label. On a wide screen the names above the rows say it, so it is kept for screen readers only. */
+.v-api-test .pane-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ---- The line under the pairs ---- */
+.v-api-test .confirms { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.9rem; margin-top: 0.8rem; color: var(--soft); font-size: var(--normal); }
+.v-api-test .confirms .icon { margin-right: 0.4rem; }
+.v-api-test .confirms .change { font-size: var(--normal); }
+.v-api-test .tested-at { margin-left: auto; font-family: var(--mono); font-size: var(--small); }
+/* A quiet button that leads to "How this part works" at the foot of the pop-up. */
+.v-api-test .lead { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 2.75rem; padding: 0 0.2rem; border: 0; background: none; color: var(--soft); font: inherit; font-size: var(--normal); text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
+.v-api-test .lead:hover { color: var(--text); }
+/* Above the status number, small: what kind of number it is. */
+.v-api-test .status-label { display: block; margin-bottom: 0.2rem; font-family: var(--mono); font-stretch: 100%; font-size: var(--small); font-weight: 400; letter-spacing: 0.06em; text-transform: uppercase; color: var(--soft); }
+
+/* ---- On a phone: each pair stacks. Sent, then came back. ---- */
+@media (max-width: 46rem) {
+  .v-api-test .sides { display: none; }
+  .v-api-test .group { padding: 0.6rem 0.6rem 0.7rem; }
+  .v-api-test .pair { grid-template-columns: minmax(0, 1fr); }
+  .v-api-test .pairs { gap: 1rem; }
+  .v-api-test .pane-label { position: static; width: auto; height: auto; clip-path: none; font-family: var(--sans); font-size: var(--small); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--soft); }
+  .v-api-test .request-line .pane-label { flex-basis: 100%; }
+  .v-api-test .came-back .pane-label { flex-basis: 100%; color: var(--sea); }
+  .v-api-test .how-much { margin-left: 0; flex-basis: 100%; }
+  .v-api-test .wire { justify-content: center; height: 1.6rem; }
+  .v-api-test .wire::before { display: none; }
+  .v-api-test .wire-across { display: none; }
+  .v-api-test .wire-down { display: block; }
+  .v-api-test .more { min-height: 2.75rem; }
+  .v-api-test .tested-at { margin-left: 0; }
+  .v-api-test .tab { flex: 1 1 100%; }
+}
+
+/* A code name is three quarters of the text beside it, and never under the smallest size the site allows. */
+.v-api-test .code-name { font-size: max(0.75em, 0.6875rem); }

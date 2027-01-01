@@ -1,0 +1,249 @@
+/* The view "agent-run". Every rule here starts with .v-agent-run so it cannot touch another view.
+   This view's own class names start with "ar-", so no other stylesheet can touch them either.
+
+   The picture is one strip of blocks. A block is as wide as its step took.
+
+   Front-end ideas used here, in plain words:
+   - "flex" lays children out in a row. `flex: 80 1 0` says: start from no width and take 80
+     shares of the row. The script gives each block its shares (--grow) from the step's time.
+     `min-width` keeps a very short step wide enough to read and to press. The browser gives
+     the short steps that minimum and splits the rest by time among the others.
+   - `color-mix(in srgb, var(--line) 30%, transparent)` is a named color with less opacity.
+   - `@media (max-width: ...)` holds the rules for a narrow screen: there the strip becomes a
+     list, top to bottom, and a bar inside each row shows the time. */
+
+/* The answer: the verdict with its mark. Green and its check say "done", blue says "working". */
+.v-agent-run .ar-answer { margin-bottom: 0.5rem; align-items: center; }
+.v-agent-run .ar-verdict { display: flex; align-items: center; gap: 0.35em; font-size: clamp(2.2rem, 6vw, 3.5rem); }
+.v-agent-run .ar-verdict .icon { width: 0.7em; height: 0.7em; }
+.v-agent-run .ar-verdict.ar-is-done .icon { color: var(--green); }
+.v-agent-run .ar-verdict.ar-is-failed .icon { color: var(--red); }
+.v-agent-run .ar-verdict.ar-is-working .icon { color: var(--blue); }
+.v-agent-run .answer-words strong { color: var(--text); }
+/* A scripted model is named beside the verdict, in type large enough not to be missed. */
+.v-agent-run .ar-scripted { align-self: center; padding: 0.2rem 0.6rem; border: 1.5px dashed var(--text); border-radius: 0.2rem; font-family: var(--mono); font-size: var(--normal); font-weight: 600; }
+
+/* The tabs of the runs, grouped by repair. A tab has two lines: what the run is for, then its
+   number and its model in mono. Six runs fit in one row on a desktop. */
+.v-agent-run .ar-tabs { gap: 0.5rem 1.25rem; align-items: end; }
+.v-agent-run .ar-tab-group { display: flex; flex-direction: column; gap: 0.3rem; min-width: 0; }
+.v-agent-run .ar-tab-loop { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.3rem; color: var(--soft); font-size: var(--data); font-weight: 700; }
+.v-agent-run .ar-tab-loop .code-name { margin-left: 0.2rem; }
+/* How the try's API test ended: a small light and the record's word. Round and green for verified, square and red for failed. */
+.v-agent-run .ar-tab-test { display: inline-flex; align-items: center; gap: 0.35rem; margin-left: 0.6rem; font-weight: 400; }
+.v-agent-run .ar-light { flex: none; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--grey); }
+.v-agent-run [data-state="done"] > .ar-light { background: var(--green); }
+.v-agent-run [data-state="failed"] > .ar-light { border-radius: 0.1rem; background: var(--red); }
+.v-agent-run .ar-tab-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.v-agent-run .tab { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0.1rem; padding-block: 0.4rem; text-align: left; line-height: 1.2; }
+.v-agent-run .ar-tab-what { font-weight: 700; }
+.v-agent-run .ar-tab-run { display: flex; flex-wrap: wrap; gap: 0 0.6rem; font-family: var(--mono); font-size: var(--small); font-weight: 400; opacity: 0.85; }
+
+/* One line about the run, and what the two kinds of block mean. */
+.v-agent-run .ar-about { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.4rem 2rem; margin-bottom: 0.9rem; }
+.v-agent-run .ar-about-run { color: var(--soft); font-size: var(--normal); }
+.v-agent-run .ar-about-run strong { color: var(--text); }
+.v-agent-run .ar-legend { display: flex; flex-wrap: wrap; gap: 0.3rem 1.25rem; color: var(--soft); font-size: var(--data); }
+.v-agent-run .ar-legend-one { display: inline-flex; align-items: center; gap: 0.4rem; }
+.v-agent-run .ar-swatch { width: 1.4rem; height: 0.9rem; border: 1.5px solid var(--line); border-radius: 0.2rem; }
+
+/* The two kinds of step. A model call is hatched: the model is at work. A tool call is plain. */
+.v-agent-run .ar-by-model {
+  background-color: var(--raised);
+  background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--line) 28%, transparent) 0 1.5px, transparent 1.5px 9px);
+}
+.v-agent-run .ar-by-code { background-color: var(--room); }
+
+/* The strip. */
+.v-agent-run .ar-strip { display: flex; margin: 0; padding: 0; list-style: none; }
+.v-agent-run .ar-strip > li { position: relative; display: flex; flex: var(--grow) 1 0; min-width: 6.25rem; margin-left: 1.25rem; }
+.v-agent-run .ar-strip > li:first-child { margin-left: 0; }
+.v-agent-run .ar-join { position: absolute; top: 50%; left: -1.25rem; width: 1.25rem; height: 1.25rem; margin-top: -0.625rem; color: var(--line); }
+
+/* One block. Top: its icon and its number. Then its name. Bottom: its time. */
+.v-agent-run .ar-step {
+  position: relative;
+  display: grid;
+  grid-template: "icon number" auto "name name" 1fr "flag flag" auto "time time" auto / 1fr auto;
+  gap: 0.35rem 0.5rem;
+  width: 100%;
+  min-height: 9.25rem;
+  padding: 0.65rem 0.7rem 0.6rem;
+  border: 1.5px solid var(--line);
+  border-radius: 0.2rem;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+.v-agent-run button.ar-step { cursor: pointer; transition: border-color 160ms, background-color 160ms; }
+.v-agent-run .ar-step-icon { grid-area: icon; font-size: 1.3rem; line-height: 1; }
+.v-agent-run .ar-from-outside:not([aria-pressed="true"]) .ar-step-icon { color: var(--sea); }
+.v-agent-run .ar-step-number { grid-area: number; font-family: var(--mono); font-size: var(--small); color: var(--soft); }
+.v-agent-run .ar-step-name { grid-area: name; align-self: start; display: flex; flex-direction: column; gap: 0.15rem; font-size: var(--normal); font-weight: 700; line-height: 1.2; }
+/* Who does the step, small and in capitals, as on the keys of the tour: the model, or code. */
+.v-agent-run .ar-step-who { font-family: var(--mono); font-size: var(--small); font-weight: 400; letter-spacing: 0.06em; text-transform: uppercase; color: var(--soft); }
+.v-agent-run .ar-step-in { font-size: var(--small); font-weight: 400; color: var(--soft); }
+/* The time is written on a line with a tick at each end, like a measure on a drawing:
+   the line is as long as the block, and the block is as wide as the step's time. */
+.v-agent-run .ar-step-time { grid-area: time; display: flex; align-items: center; gap: 0.4rem; font-family: var(--mono); font-size: var(--normal); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.v-agent-run .ar-step-time::before,
+.v-agent-run .ar-step-time::after { content: ""; flex: 1; height: 0.6rem; background: linear-gradient(currentColor, currentColor) center / 100% 1px no-repeat; opacity: 0.75; }
+.v-agent-run .ar-step-time::before { border-left: 1.5px solid currentColor; }
+.v-agent-run .ar-step-time::after { border-right: 1.5px solid currentColor; }
+/* A marked step: the system did something here (a reminder, a refusal, a security event). The
+   block's outline takes the state's color, and a small flag says what, with an icon and words. */
+.v-agent-run .ar-step[data-state] { border-width: 2px; }
+.v-agent-run .ar-step[data-state="failed"] { --mark: var(--red); }
+.v-agent-run .ar-step[data-state="waiting"] { --mark: var(--amber); }
+.v-agent-run .ar-step[data-state="stopped"] { --mark: var(--grey); }
+.v-agent-run .ar-step[data-state]:not([aria-pressed="true"]) { border-color: var(--mark); }
+.v-agent-run .ar-step-flag { grid-area: flag; display: flex; align-items: flex-start; gap: 0.3rem; color: var(--mark); font-size: var(--small); font-weight: 700; line-height: 1.2; }
+.v-agent-run .ar-step[data-state="stopped"] .ar-step-flag { color: var(--soft); }
+.v-agent-run .ar-step-flag .icon { flex: none; width: 0.95rem; height: 0.95rem; }
+/* On the chosen (light) block the flag is ink, and the block keeps a bar in the state's color on its top edge. */
+.v-agent-run .ar-step[data-state][aria-pressed="true"] { box-shadow: inset 0 0.3rem 0 var(--mark); }
+.v-agent-run .ar-step[aria-pressed="true"] .ar-step-flag { color: var(--room); }
+.v-agent-run .ar-step-bar { display: none; }
+
+.v-agent-run button.ar-step:hover { border-color: var(--text); background-color: var(--lift); }
+/* The chosen step is filled. A stem joins it to what is shown below. */
+.v-agent-run .ar-step[aria-pressed="true"] { border-color: var(--text); background: var(--text); color: var(--room); }
+.v-agent-run .ar-step[aria-pressed="true"].ar-by-model { background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--room) 16%, transparent) 0 1.5px, transparent 1.5px 9px); }
+.v-agent-run .ar-step[aria-pressed="true"] .ar-step-number,
+.v-agent-run .ar-step[aria-pressed="true"] .ar-step-who,
+.v-agent-run .ar-step[aria-pressed="true"] .ar-step-in { color: var(--ink-soft); }
+.v-agent-run .ar-step[aria-pressed="true"]::after { content: ""; position: absolute; top: 100%; left: 50%; height: 1.1rem; margin-top: 1.5px; border-left: 2px solid var(--text); }
+
+/* The step that is not finished: blue, a turning mark and the word "working". It has no time yet. */
+.v-agent-run .ar-step.ar-working { border-style: dashed; border-color: var(--blue); background: none; color: var(--blue); }
+
+/* Many steps: narrower blocks and joins, so ten steps still fit the strip. */
+.v-agent-run .ar-strip.ar-many > li { min-width: 5.6rem; margin-left: 0.9rem; }
+.v-agent-run .ar-strip.ar-many > li:first-child { margin-left: 0; }
+.v-agent-run .ar-strip.ar-many .ar-join { left: -0.95rem; width: 1rem; }
+.v-agent-run .ar-strip.ar-many .ar-step { padding-inline: 0.5rem; }
+.v-agent-run .ar-strip.ar-many .ar-step-name { font-size: var(--data); overflow-wrap: break-word; min-width: 0; }
+.v-agent-run .ar-strip.ar-many .ar-step-time { font-size: var(--data); gap: 0.25rem; }
+
+/* What code did in this run: one row per marked step, right under the answer. The mark with
+   its state's color, then the run log's own sentence, as a quote, and the step it happened in. */
+.v-agent-run .ar-did { margin: 0 0 1rem; }
+.v-agent-run .ar-did-title { margin-bottom: 0.4rem; font-family: var(--sans); font-size: var(--data); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--soft); }
+.v-agent-run .ar-did-title .term { text-transform: inherit; }
+.v-agent-run .ar-kinds { display: inline-flex; align-items: center; min-height: 2.25rem; color: var(--text); font-size: var(--normal); }
+.v-agent-run .ar-marks { display: flex; flex-direction: column; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
+.v-agent-run .ar-marks li { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 0.2rem 1rem; align-items: baseline; padding: 0.55rem 0.8rem; border-left: 0.3rem solid var(--mark); background: var(--room); }
+.v-agent-run .ar-marks [data-state="failed"], .v-agent-run .ar-detail-flag[data-state="failed"] { --mark: var(--red); }
+.v-agent-run .ar-marks [data-state="waiting"], .v-agent-run .ar-detail-flag[data-state="waiting"] { --mark: var(--amber); }
+.v-agent-run .ar-marks [data-state="stopped"], .v-agent-run .ar-detail-flag[data-state="stopped"] { --mark: var(--grey); }
+.v-agent-run .ar-mark-word { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.45rem; font-weight: 700; }
+.v-agent-run .ar-mark-word .icon { align-self: center; color: var(--mark); }
+.v-agent-run .ar-mark-word .code-name { margin-left: 0; }
+.v-agent-run .ar-mark-said { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.1rem 1rem; overflow-wrap: anywhere; font-size: var(--normal); }
+.v-agent-run .ar-mark-said q { quotes: none; }
+.v-agent-run .ar-mark-step { margin-left: auto; font-family: var(--mono); font-size: var(--small); color: var(--soft); white-space: nowrap; }
+
+/* The notes a run was given: one sentence, and a fold that holds the notes. <details> is the
+   browser's own fold: its summary line opens it. Open, the fold takes the whole row. */
+.v-agent-run .ar-notes { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 1rem; margin-bottom: 0.8rem; padding: 0.3rem 0.8rem; border: 1px solid var(--line); border-radius: 0.2rem; }
+.v-agent-run .ar-notes-what { display: flex; align-items: baseline; gap: 0.5rem; flex: 1 1 18rem; font-size: var(--normal); }
+.v-agent-run .ar-notes-what .icon { align-self: center; }
+.v-agent-run .ar-notes-fold[open] { flex: 1 1 100%; }
+.v-agent-run .ar-notes-fold summary { display: inline-flex; align-items: center; min-height: 2.75rem; cursor: pointer; color: var(--soft); font-size: var(--normal); text-decoration: underline; text-underline-offset: 0.2em; list-style: none; }
+.v-agent-run .ar-notes-fold summary::-webkit-details-marker { display: none; }
+.v-agent-run .ar-notes-fold summary:hover { color: var(--text); }
+.v-agent-run .ar-notes-fold:not([open]) .ar-notes-shut, .v-agent-run .ar-notes-fold[open] .ar-notes-open { display: none; }
+
+/* The chosen step, under the strip. */
+.v-agent-run .ar-detail { margin-top: 1.1rem; padding: 0.9rem 1rem 1rem; border: 2px solid var(--text); border-radius: 0.2rem; background: var(--room); }
+.v-agent-run .ar-detail-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1rem; margin-bottom: 0.9rem; }
+.v-agent-run .ar-detail-number { font-family: var(--mono); font-size: var(--small); color: var(--soft); }
+.v-agent-run .ar-detail-head h3 { display: inline-flex; align-items: baseline; gap: 0.45rem; font-size: var(--large); }
+.v-agent-run .ar-detail-head h3 .icon { align-self: center; }
+.v-agent-run .ar-detail-facts { margin-left: auto; font-family: var(--mono); font-size: var(--normal); font-variant-numeric: tabular-nums; }
+.v-agent-run .ar-detail[hidden] { display: none; }
+
+/* The marks of the chosen step, as small flags in its head. Their sentences are above the strip. */
+.v-agent-run .ar-detail-flag { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.1rem 0.5rem; border: 1.5px solid var(--mark); border-radius: 0.2rem; font-size: var(--data); font-weight: 700; }
+.v-agent-run .ar-detail-flag .icon { color: var(--mark); }
+.v-agent-run .ar-ignored { margin-bottom: 0.8rem; }
+.v-agent-run .ar-ignored dd { display: flex; flex-wrap: wrap; gap: 0.2rem 1rem; }
+/* A small tag above a page's text: it was handed to the model as data. */
+.v-agent-run .ar-tag { display: flex; align-items: baseline; gap: 0.4rem; color: var(--soft); font-size: var(--data); }
+.v-agent-run .ar-tag .icon { align-self: center; color: var(--sea); }
+
+/* Two panes: what went in, an arrow, what came out. */
+.v-agent-run .ar-panes { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.25fr); gap: 0.75rem; align-items: start; }
+.v-agent-run .ar-flow { margin-top: 2.6rem; color: var(--line); font-size: var(--large); }
+.v-agent-run .ar-pane { display: flex; flex-direction: column; gap: 0.6rem; min-width: 0; }
+.v-agent-run .ar-pane-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.2rem 1rem; padding-bottom: 0.35rem; border-bottom: 1px solid var(--line); }
+.v-agent-run .ar-pane-head h4 { font-family: var(--sans); font-size: var(--normal); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--soft); }
+.v-agent-run .ar-tokens { display: inline-flex; align-items: center; gap: 0.5rem; font-family: var(--mono); font-size: var(--data); font-variant-numeric: tabular-nums; }
+.v-agent-run .ar-token-bar { width: 6rem; height: 0.5rem; border: 1px solid var(--line); }
+.v-agent-run .ar-token-bar > span { display: block; height: 100%; background: var(--text); }
+.v-agent-run .quiet { color: var(--soft); font-size: var(--normal); }
+.v-agent-run .code { max-height: 17rem; }
+
+/* The conversation so far: one small button for each message. The pressed one is filled, and
+   its text shows under the row. */
+.v-agent-run .ar-talk { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.v-agent-run .ar-talk-one { display: inline-flex; align-items: center; gap: 0.3rem; min-height: 2rem; padding: 0.15rem 0.55rem; border: 1px solid var(--line); border-radius: 0.2rem; background: none; color: var(--soft); font: inherit; font-size: var(--data); cursor: pointer; }
+.v-agent-run .ar-talk-one:hover { border-color: var(--text); color: var(--text); }
+.v-agent-run .ar-talk-one[aria-pressed="true"] { border-color: var(--text); background: var(--text); color: var(--room); font-weight: 700; }
+.v-agent-run .ar-message { display: flex; flex-direction: column; gap: 0.6rem; min-width: 0; }
+/* A quiet button that leads to "How this part works" at the foot of the pop-up. */
+.v-agent-run .ar-lead { display: inline-flex; align-items: center; align-self: flex-start; gap: 0.4rem; min-height: 2.75rem; padding: 0 0.2rem; border: 0; background: none; color: var(--soft); font: inherit; font-size: var(--normal); text-align: left; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
+.v-agent-run .ar-lead:hover { color: var(--text); }
+
+/* A tool the model chose to call, and what it sent along. */
+.v-agent-run .ar-call { display: flex; flex-direction: column; gap: 0.4rem; }
+.v-agent-run .ar-call-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.45rem; font-weight: 700; }
+.v-agent-run .ar-call-name .icon { align-self: center; }
+.v-agent-run .ar-call-with { font-weight: 400; color: var(--soft); font-size: var(--normal); }
+
+/* What a tool was given: a name, then its value. */
+.v-agent-run .ar-fields { display: flex; flex-direction: column; gap: 0.6rem; margin: 0; }
+.v-agent-run .ar-fields dt { color: var(--soft); font-size: var(--data); }
+.v-agent-run .ar-fields dd { margin: 0.1rem 0 0; overflow-wrap: anywhere; }
+.v-agent-run .ar-fields dd > code { font-size: var(--data); }
+
+/* A narrow screen: the strip is a list, top to bottom. Each row has a bar as long as its time. */
+@media (max-width: 46rem) {
+  .v-agent-run .ar-strip { flex-direction: column; gap: 0.4rem; }
+  .v-agent-run .ar-strip > li { flex: none; min-width: 0; margin-left: 0; }
+  .v-agent-run .ar-join { display: none; }
+  .v-agent-run .ar-step {
+    grid-template: "icon name time" auto "flag flag flag" auto "bar bar bar" auto / auto 1fr auto;
+    align-items: center;
+    gap: 0.45rem 0.6rem;
+    min-height: 3.5rem;
+    padding: 0.55rem 0.7rem;
+  }
+  .v-agent-run .ar-step-number { display: none; }
+  .v-agent-run .ar-step-time::before, .v-agent-run .ar-step-time::after { display: none; }
+  .v-agent-run .ar-step-name { font-size: var(--normal); flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 0 0.5rem; align-self: center; }
+  .v-agent-run .ar-step-bar { grid-area: bar; display: block; width: max(calc(var(--share) * 100%), 0.3rem); height: 0.45rem; background: var(--line); }
+  .v-agent-run .ar-step[aria-pressed="true"] .ar-step-bar { background: var(--room); }
+  .v-agent-run .ar-step[aria-pressed="true"]::after { display: none; }
+  .v-agent-run .ar-step.ar-working .ar-step-bar { display: none; }
+  .v-agent-run .ar-panes { grid-template-columns: minmax(0, 1fr); }
+  .v-agent-run .ar-flow { margin: 0; justify-self: center; transform: rotate(90deg); }
+  .v-agent-run .ar-detail-facts { margin-left: 0; }
+  .v-agent-run .ar-legend { flex-direction: column; }
+  .v-agent-run .ar-strip.ar-many > li { min-width: 0; margin-left: 0; }
+  .v-agent-run .ar-strip.ar-many .ar-step { padding-inline: 0.7rem; }
+  .v-agent-run .ar-strip.ar-many .ar-step-name { font-size: var(--normal); }
+  .v-agent-run .ar-step[data-state][aria-pressed="true"] { box-shadow: inset 0.3rem 0 0 var(--mark); }
+  .v-agent-run .ar-marks li { grid-template-columns: minmax(0, 1fr); }
+  .v-agent-run .ar-talk-one { min-height: 2.75rem; }
+  .v-agent-run .ar-tab-test { margin-left: 0; }
+  .v-agent-run .ar-tab-group, .v-agent-run .ar-tabs { width: 100%; }
+  .v-agent-run .ar-tab-row .tab { flex: 1 1 9rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v-agent-run button.ar-step { transition: none; }
+}
+
+/* A code name is three quarters of the text beside it, and never under the smallest size the site allows. */
+.v-agent-run .code-name { font-size: max(0.75em, 0.6875rem); }

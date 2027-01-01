@@ -1,0 +1,454 @@
+/* The chain, its time chart, and the opened box (task 010, one visual language in task 011).
+   Scripts: assets/scripts/chain.js, timechart.js, level2.js.
+
+   One visual language, the same on every page and at every level (docs/DESIGN.md has the table):
+     who did a step      a small symbol in a ring: the model (filled), plain code, a person
+                         (double ring), the outside world (dashed ring). Read from the recording
+     where it belongs    its shape: square for the system, one cut corner for the outside
+                         world, round for the people
+     its state           its colour and a mark, with words beside them. A colour here is never
+                         anything but a state:
+                           not reached   a dashed grey outline, quiet words
+                           working now   a blue outline on a lighter ground, and it breathes
+                           done          a green outline and a check
+                           waiting       an amber outline and an hourglass
+                           failed        a red outline and a cross: a step that went wrong
+                           blocked       a double pink outline and a "no entry" sign: a thing
+                                         that code or a person stopped on purpose
+     what kind of thing  a control is filled and round, a step is an outlined box, a part is
+                         a small card with its icon, a record is a flat button with a bar on
+                         its left edge and the mark for "this opens"
+
+   CSS ideas used here, in plain words:
+   - Custom properties. A box sets --state (its state's colour) once, and its outline, its mark
+     and its words all read it.
+   - CSS grid. `repeat(var(--columns), minmax(0, 1fr))` makes one row of equal columns. The
+     script only says how many.
+   - `clip-path: polygon(...)` cuts one corner off a box. The slanted line of the outline is
+     drawn back in with a small gradient, as the page kit does for its cut panels.
+   - `calc(var(--x) * 100%)`: a bar's place is a number between 0 and 1, written by the script.
+   - `@container`: the rules inside count by the width of the chain's own box, not of the
+     window, so a chain inside an opened box folds when that box is narrow.
+   - `ch` is the width of one character. `max-width: 70ch` keeps a line of text readable.
+   - Nothing here ends a text with three dots, and a plain word is never broken in the middle.
+     Only a name from the records (an id, a fingerprint) may break anywhere: it is not a word. */
+
+/* ---- Who did it: a small symbol in a ring. ---- */
+.who { display: inline-grid; place-items: center; flex: none; width: 1.35rem; height: 1.35rem; border: 1px solid var(--line); border-radius: 50%; color: var(--text); }
+.who .icon { width: 0.8rem; height: 0.8rem; }
+/* The model's ring is filled, so the one step that is AI stands out from the code around it. */
+.who[data-who="model"] { background: var(--text); border-color: var(--text); color: var(--room); }
+.who[data-who="person"] { border-style: double; border-width: 3px; }
+.who[data-who="world"] { border-style: dashed; border-color: var(--text); }
+/* Nobody yet: the place is kept, so a name does not jump when its symbol comes. */
+.who[data-who="none"] { border-color: transparent; }
+
+/* ---- A state, as a mark and words. ---- */
+.state-mark { --state: var(--grey); display: inline-flex; align-items: center; gap: 0.35rem; font-family: var(--mono); font-size: var(--small); line-height: 1.3; color: var(--soft); }
+.state-mark .icon { width: 0.95rem; height: 0.95rem; color: var(--state); }
+.state-mark[data-state="working"] { --state: var(--blue); }
+.state-mark[data-state="done"] { --state: var(--green); }
+.state-mark[data-state="waiting"] { --state: var(--amber); }
+.state-mark[data-state="failed"] { --state: var(--red); }
+.state-mark[data-state="blocked"] { --state: var(--stop); }
+.state-mark:not([data-state="none"]) { color: var(--text); }
+
+/* Code, ids and field names: the mono face. */
+.mono { font-family: var(--mono); font-size: var(--data); overflow-wrap: anywhere; }
+
+/* ---- The legend (task 012): one small button in a corner of the chain's area, and the small
+   panel it opens. The panel lies over the page, so nothing moves when it opens. ---- */
+.legend-place { position: relative; flex: none; }
+.legend-button { display: inline-flex; align-items: center; gap: 0.3rem; min-height: 1.75rem; padding: 0.1rem 0.55rem; border: 1px solid color-mix(in srgb, var(--line) 70%, transparent); border-radius: 0.8rem; background: transparent; color: var(--soft); font: inherit; font-size: var(--small); line-height: 1.2; cursor: pointer; }
+.legend-button .icon { width: 0.85rem; height: 0.85rem; }
+.legend-button:hover, .legend-button[aria-expanded="true"] { border-color: var(--text); color: var(--text); }
+.legend-button[aria-expanded="true"] { background: var(--raised); }
+.legend-place .legend { position: absolute; top: calc(100% + 0.35rem); right: 0; z-index: 25; display: grid; grid-template-columns: repeat(2, max-content); gap: 0.7rem 1.5rem; width: max-content; max-width: calc(100vw - 2rem); padding: 0.7rem 0.85rem 0.75rem; border: 1px solid var(--line); border-radius: 0.2rem; background: var(--pane); font-size: var(--small); line-height: 1.3; color: var(--soft); }
+.legend-place .legend[hidden] { display: none; }
+.legend-place .legend-group { display: grid; align-content: start; gap: 0.3rem; }
+.legend-place .legend-name { font-family: var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--text); }
+.legend-place .legend-items { display: grid; gap: 0.25rem; }
+.legend-place .legend-item { display: inline-flex; align-items: center; gap: 0.4rem; }
+.legend-place .legend .state-mark { font-family: var(--sans); font-size: var(--small); color: var(--soft); }
+.legend-place .legend .who { width: 1.1rem; height: 1.1rem; }
+.legend-place .legend .who .icon { width: 0.65rem; height: 0.65rem; }
+.legend-place .legend-hint { grid-column: 1 / -1; padding-top: 0.5rem; border-top: 1px solid color-mix(in srgb, var(--line) 35%, transparent); }
+.legend-place .legend-shape { display: inline-block; width: 1.1rem; height: 0.8rem; border: 1.5px solid var(--text); border-radius: 0.1rem; }
+.legend-place .legend-shape[data-belongs="people"] { border-radius: 0.4rem; }
+.legend-place .legend-shape[data-belongs="world"] { border-radius: 0; clip-path: polygon(0 0, calc(100% - 0.35rem) 0, 100% 0.35rem, 100% 100%, 0 100%); background: linear-gradient(to top right, transparent calc(50% - 1px), var(--text) calc(50% - 1px), var(--text) calc(50% + 1px), transparent calc(50% + 1px)) top right / 0.35rem 0.35rem no-repeat border-box; }
+.legend-place .legend-kind { display: inline-block; width: 1.2rem; height: 0.8rem; }
+.legend-place .legend-control { border-radius: 0.4rem; background: var(--text); }
+.legend-place .legend-step { border: 1.5px solid var(--text); border-radius: 0.1rem; }
+.legend-place .legend-part { border: 1px dashed var(--text); border-radius: 0.1rem; width: 1.5rem; height: 0.65rem; }
+.legend-place .legend-record { border: 1px solid var(--line); border-left: 4px solid var(--text); }
+
+/* A symbol's own words (tips.js): one small box, shown where a mouse rests or the keyboard is. */
+.tip { position: fixed; z-index: 90; max-width: 18rem; padding: 0.25rem 0.5rem; border: 1px solid var(--line); border-radius: 0.2rem; background: var(--deep); color: var(--text); font-family: var(--sans); font-size: var(--small); font-weight: 400; line-height: 1.35; letter-spacing: 0; text-transform: none; pointer-events: none; }
+.tip[hidden] { display: none; }
+
+/* ---- The chain. ---- */
+.chain-frame { container-type: inline-size; min-width: 0; }
+.chain {
+  --gap: 1.15rem;
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  align-items: center;
+  gap: 0.55rem var(--gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.chain-cell { position: relative; display: grid; gap: 0.4rem; min-width: 0; }
+/* The arrow into a box: a line through the gap, with its head at the box. */
+.chain-cell + .chain-cell::before { content: ""; position: absolute; top: 50%; right: 100%; width: var(--gap); height: 1.5px; background: var(--line); }
+.chain-cell + .chain-cell::after { content: ""; position: absolute; top: 50%; right: calc(100% + 1px); width: 0.4rem; height: 0.4rem; border-top: 1.5px solid var(--line); border-right: 1.5px solid var(--line); transform: translateY(-50%) rotate(45deg); transform-origin: center; margin-top: 0.75px; }
+/* The arrow in use: the one into the box that works now. It is blue, and its dashes move. */
+.chain-cell[data-into="working"]::before { height: 2.5px; margin-top: -0.5px; background: repeating-linear-gradient(90deg, var(--blue) 0 0.3rem, transparent 0.3rem 0.5rem); background-size: 0.5rem 100%; }
+.chain-cell[data-into="working"]::after { border-color: var(--blue); }
+
+/* The branch: three boxes in one column. A rail on their left joins them to the one arrow. */
+.chain-branch { padding-left: 0.45rem; border-left: 1.5px solid var(--line); }
+.chain-branch-note { position: absolute; bottom: calc(100% + 0.15rem); left: 0.45rem; font-family: var(--mono); font-size: var(--small); line-height: 1; color: var(--soft); }
+
+/* A box. Four things, each in the same place on every box: who did it (top left), the state's
+   mark (top right), the name, and one result line. A box that is not reached shows only its
+   name and its mark. */
+.chain-box {
+  --state: var(--grey);
+  --ground: transparent;
+  --edge: 1.5px;
+  display: grid;
+  grid-template-rows: 1.25rem auto minmax(0, 1fr);
+  align-content: start;
+  gap: 0.2rem;
+  width: 100%;
+  min-width: 0;
+  min-height: 6.1rem;
+  padding: 0.4rem 0.5rem 0.5rem;
+  border: var(--edge) dashed color-mix(in srgb, var(--state) 75%, transparent);
+  border-radius: 0.2rem;
+  background: var(--ground);
+  color: var(--soft);
+  font: inherit;
+  text-align: left;
+  transition: background-color 160ms, border-color 160ms;
+}
+button.chain-box { cursor: pointer; }
+button.chain-box:hover { --ground: var(--pane); }
+.chain-branch .chain-box { min-height: 5.3rem; }
+.chain-box-top { display: flex; align-items: center; justify-content: space-between; gap: 0.3rem; }
+.chain-box-who { display: inline-grid; min-width: 1.2rem; }
+.chain-box-top .who { width: 1.2rem; height: 1.2rem; }
+.chain-box-top .who .icon { width: 0.7rem; height: 0.7rem; }
+.chain-box-name { min-width: 0; font-stretch: 78%; font-weight: 740; font-size: var(--large); line-height: 1.1; letter-spacing: -0.005em; }
+.chain-box-result { display: grid; align-content: start; gap: 0.15rem; min-width: 0; font-size: var(--normal); font-stretch: 86%; line-height: 1.2; }
+.chain-box-mark { flex: none; display: inline-grid; margin-left: auto; color: var(--state); }
+.chain-box-mark .icon { width: 1rem; height: 1rem; vertical-align: 0; }
+.chain-box-words { overflow-wrap: break-word; }
+.chain-box-words.mono { font-size: var(--small); font-stretch: 100%; overflow-wrap: anywhere; }
+/* A second small fact beside the result: how many things code blocked. */
+.chain-box-count[hidden] { display: none; }
+.chain-box-count .state-mark { font-size: var(--small); }
+.chain-box-count .state-mark .icon { width: 0.8rem; height: 0.8rem; }
+
+/* The six states. */
+.chain-box:not([data-state="none"]) { border-style: solid; border-color: var(--state); color: var(--text); }
+.chain-box[data-state="working"] { --state: var(--blue); --ground: var(--raised); --edge: 2px; }
+.chain-box[data-state="done"] { --state: var(--green); }
+.chain-box[data-state="waiting"] { --state: var(--amber); --ground: color-mix(in srgb, var(--amber) 9%, transparent); --edge: 2px; }
+.chain-box[data-state="failed"] { --state: var(--red); --ground: color-mix(in srgb, var(--red) 8%, transparent); --edge: 2px; }
+.chain-box[data-state="blocked"] { --state: var(--stop); --ground: color-mix(in srgb, var(--stop) 7%, transparent); border-style: double; --edge: 4px; padding: calc(0.4rem - 2.5px) calc(0.5rem - 2.5px) calc(0.5rem - 2.5px); }
+.chain-box:not([data-state="none"]) .chain-box-words { color: var(--state); }
+.chain-box[data-state="done"] .chain-box-words { color: var(--text); }
+
+/* Where it belongs: the outside world has one cut corner, the people are round. */
+.chain-box[data-belongs="people"] { border-radius: 1rem; padding-inline: 0.6rem; }
+.chain-box[data-belongs="world"] {
+  --cut: 0.8rem;
+  border-radius: 0;
+  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%);
+  background: linear-gradient(to top right, transparent calc(50% - 1px), var(--state) calc(50% - 1px), var(--state) calc(50% + 1px), transparent calc(50% + 1px)) top right / var(--cut) var(--cut) no-repeat border-box, var(--ground);
+}
+.chain-box[data-belongs="world"] .chain-box-top { padding-right: 0.55rem; }
+.chain-box[data-belongs="world"]:focus-visible { outline-offset: -5px; }
+
+/* The opened box: a bright frame around its own outline. */
+.chain-box[aria-pressed="true"] { --ground: var(--lift); outline: 2px solid var(--text); outline-offset: 2px; }
+.chain-box[data-belongs="world"][aria-pressed="true"] { outline-offset: -4px; }
+
+/* A marker on the chain, over the arrow that leaves a box: where the loop stopped for a
+   reason no box stands for. It is the mark and the colour of "failed". Once the loop works
+   again the marker stays, quieter. */
+.chain-stop { position: absolute; bottom: calc(100% + 0.1rem); right: -0.6rem; z-index: 1; display: inline-flex; align-items: center; gap: 0.25rem; padding: 0 0.3rem 0.1rem 0.2rem; border-right: 2px solid var(--red); font-family: var(--mono); font-size: var(--small); line-height: 1.2; white-space: nowrap; color: var(--red); }
+.chain-stop[hidden] { display: none; }
+.chain-stop .icon { width: 0.8rem; height: 0.8rem; }
+.chain-stop[data-over="true"] { color: var(--soft); border-right-style: dashed; }
+.chain-stop[data-over="true"] .icon { color: var(--red); }
+
+/* The return line: it leaves the chain under one box, runs back, and comes up into another.
+   Dashed until the loop has gone back. While it is on its way back the dashes move. */
+.chain-return { position: relative; display: grid; justify-items: center; align-content: end; min-height: 2.2rem; font-family: var(--mono); font-size: var(--small); line-height: 1.3; color: var(--soft); }
+/* The legs start at the bottom edge of the two boxes: --rise is how far above this row that is. */
+.chain-return-line { position: absolute; top: calc(2px - var(--rise, 0px)); left: 0; width: 100%; height: calc(100% - 0.55rem - 2px + var(--rise, 0px)); overflow: visible; }
+.chain-return-line path { fill: none; stroke: color-mix(in srgb, var(--line) 75%, transparent); stroke-width: 1.5; stroke-dasharray: 5 4; }
+/* Its arrow head: up, into the box it leads back to. */
+.chain-return-head { position: absolute; top: calc(0.1rem - var(--rise, 0px)); width: 0.5rem; height: 0.5rem; margin-left: -0.25rem; border-top: 1.5px solid var(--line); border-left: 1.5px solid var(--line); transform: rotate(45deg); }
+.chain-return-words { position: relative; display: inline-flex; align-items: center; gap: 0.4rem; padding: 0 0.5rem; background: var(--room); }
+.chain-return .icon { width: 0.9rem; height: 0.9rem; }
+.chain-return:not([data-used="false"]) { color: var(--text); font-weight: 700; }
+.chain-return:not([data-used="false"]) .chain-return-line path { stroke: var(--text); stroke-width: 2; stroke-dasharray: none; }
+.chain-return:not([data-used="false"]) .chain-return-head { border-color: var(--text); }
+.chain-return[data-used="now"] .chain-return-line path { stroke: var(--blue); stroke-width: 2.5; stroke-dasharray: 6 4; }
+.chain-return[data-used="now"] .chain-return-head { border-color: var(--blue); }
+
+/* The smaller chain inside an opened box. A run can have fourteen steps: the boxes keep a
+   readable width and go on to a second row. */
+.chain[data-size="small"] { --gap: 0.9rem; grid-template-columns: repeat(auto-fill, minmax(8.75rem, 12rem)); row-gap: 1.1rem; }
+.chain[data-size="small"] .chain-box { min-height: 5.2rem; padding: 0.4rem 0.5rem 0.45rem; }
+.chain[data-size="small"] .chain-box[data-state="blocked"] { padding: calc(0.4rem - 2.5px) calc(0.5rem - 2.5px) calc(0.45rem - 2.5px); }
+.chain[data-size="small"] .chain-box-name { font-size: var(--normal); }
+.chain[data-size="small"] .chain-box-result { font-size: var(--small); }
+
+/* A narrow chain (a phone): the boxes stand under each other, and each arrow points down. */
+@container (max-width: 40rem) {
+  .chain, .chain[data-size="small"] { grid-template-columns: minmax(0, 1fr); }
+  .chain-cell { grid-column: 1 / -1; }
+  .chain-cell + .chain-cell { margin-top: 0.5rem; }
+  .chain-cell + .chain-cell::before { top: auto; bottom: calc(100% + 0.15rem); right: auto; left: 1.2rem; width: 1.5px; height: 0.75rem; }
+  .chain-cell[data-into="working"]::before { width: 2.5px; height: 0.75rem; margin: 0; background: var(--blue); }
+  .chain-cell + .chain-cell::after { top: auto; bottom: calc(100% + 0.1rem); right: auto; left: calc(1.2rem - 0.17rem); transform: rotate(135deg); margin: 0; }
+  .chain-box, .chain-branch .chain-box, .chain[data-size="small"] .chain-box { min-height: 0; grid-template-rows: auto; }
+  .chain-branch { padding-left: 0.6rem; }
+  .chain-branch-note { position: static; }
+  .chain-stop { position: static; justify-self: start; border-right: 0; border-left: 2px solid var(--red); padding: 0 0.2rem 0 0.35rem; white-space: normal; }
+  .chain-return { grid-column: 1 / -1 !important; margin: 0.3rem 0 0; min-height: 0; padding: 0.3rem 0.5rem; border: 1.5px dashed color-mix(in srgb, var(--line) 70%, transparent); border-radius: 0.5rem; }
+  .chain-return:not([data-used="false"]) { border-style: solid; border-color: var(--text); }
+  .chain-return-line, .chain-return-head { display: none; }
+  .chain-return-words { background: none; }
+}
+
+/* ---- The time chart (timechart.js). An axis along the top, one row per box, and each bar's
+   time right at its end (task 013). There is no column of numbers at the far right. ---- */
+.timechart { --name: 13rem; display: grid; gap: 0.35rem; min-width: 0; }
+/* The note on how to read the chart: one small quiet line. */
+.timechart-key { display: flex; flex-wrap: wrap; gap: 0.1rem 1.25rem; margin: 0; font-size: var(--small); line-height: 1.35; color: var(--soft); }
+.timechart-key > span { display: inline-flex; align-items: center; gap: 0.35rem; }
+.timechart-key > span[hidden] { display: none; }
+.timechart-key .icon { width: 0.85rem; height: 0.85rem; flex: none; }
+/* The chart of one run's own steps: a step's name is a few words, so the names get more room. */
+.timechart-steps { --name: 13.5rem; }
+.timechart-break-sample { display: inline-block; flex: none; width: 1.1rem; height: 0.8rem; }
+
+/* The field: the axis on top, then the rows, with the shortened stretches drawn through all
+   of them. Between the axis and the rows is room for the real lengths of those stretches:
+   none, one row of them, or more where two would touch (--over). */
+.timechart-field { --axis: 1.2rem; --over: 0rem; position: relative; padding: calc(var(--axis) + var(--over)) 0 0; }
+.timechart-field[data-lengths="1"] { --over: 1.1rem; }
+.timechart-field[data-lengths="2"] { --over: 2.2rem; }
+.timechart-field[data-lengths="3"] { --over: 3.3rem; }
+/* The rows stand over the hatched strips, so a wait's own bar shows on the strip that shortens it. */
+.timechart-rows { position: relative; z-index: 1; display: grid; }
+.timechart-row { display: grid; grid-template-columns: var(--name) minmax(0, 1fr); align-items: center; min-height: 1.75rem; border-top: 1px solid color-mix(in srgb, var(--line) 22%, transparent); }
+.timechart-row:last-child { border-bottom: 1px solid color-mix(in srgb, var(--line) 22%, transparent); }
+.timechart-row[data-chosen="true"] { background: color-mix(in srgb, var(--lift) 55%, transparent); }
+.timechart-name { display: flex; align-items: center; gap: 0.4rem; min-width: 0; min-height: 1.75rem; padding: 0.1rem 0.5rem 0.1rem 0.2rem; border: 0; background: none; color: var(--text); font: inherit; font-stretch: 84%; font-weight: 640; font-size: var(--normal); line-height: 1.15; text-align: left; }
+button.timechart-name { cursor: pointer; }
+button.timechart-name:hover .timechart-name-words { text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 0.2em; }
+.timechart-name-words { flex: 1 1 auto; min-width: 0; }
+.timechart-who { display: inline-grid; flex: none; }
+.timechart-name .who { width: 1.1rem; height: 1.1rem; }
+.timechart-name .who .icon { width: 0.65rem; height: 0.65rem; }
+.timechart-who > .icon { width: 0.95rem; height: 0.95rem; margin: 0 0.075rem; color: var(--soft); }
+/* The row's total: small and quiet, beside the name. Only where the row has more than one time. */
+.timechart-total { flex: none; font-family: var(--mono); font-stretch: 100%; font-size: var(--small); font-weight: 400; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--soft); }
+.timechart-total:empty { display: none; }
+.timechart-total::before { content: "total "; font-family: var(--sans); }
+.timechart-track { position: relative; align-self: stretch; min-width: 0; }
+
+/* A bar is one recorded step: it starts at --x and is --w wide, both as shares of the track.
+   While the recording plays it is drawn up to the moment that has been reached (--played).
+   A step too short to see at this scale still gets a slim mark. */
+.timechart-bar {
+  --state: var(--green);
+  position: absolute;
+  top: 50%;
+  left: calc(var(--x) * 100%);
+  width: max(calc(var(--w) * var(--played, 1) * 100%), 0.2rem);
+  height: 0.9rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.1rem;
+  background: var(--state);
+  transform: translateY(-50%);
+  cursor: pointer;
+}
+.timechart-bar[hidden] { display: none; }
+.timechart-bar[data-state="working"] { --state: var(--blue); }
+.timechart-bar[data-state="waiting"] { --state: var(--amber); background: repeating-linear-gradient(90deg, var(--amber) 0 0.3rem, color-mix(in srgb, var(--amber) 55%, transparent) 0.3rem 0.5rem); }
+.timechart-bar[data-state="failed"] { --state: var(--red); height: 1.05rem; border-radius: 0; }
+/* Blocked: the blocked colour, taller and hatched, so it is not taken for a failure. */
+.timechart-bar[data-state="blocked"] { --state: var(--stop); height: 1.15rem; border-radius: 0; background: repeating-linear-gradient(135deg, var(--stop) 0 0.14rem, color-mix(in srgb, var(--stop) 35%, transparent) 0.14rem 0.28rem); min-width: 0.3rem; }
+/* A moment: the records hold one time and no length. It is a slim mark, not a bar. */
+.timechart-bar[data-moment="true"] { width: 0.22rem; border-radius: 0.11rem; }
+.timechart-bar[data-moment="true"][data-state="blocked"] { width: 0.3rem; }
+.timechart-bar:hover, .timechart-bar:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; z-index: 1; }
+
+/* A bar's time (task 013): just to the right of where the bar ends. Where there is no room it
+   stands to the left of the bar, or inside the bar's end, in the dark colour. The script
+   places it in pixels (timechart.js, placeLabels). */
+.timechart-label { position: absolute; top: 50%; transform: translateY(-50%); padding: 0.1rem 0; background: var(--room); font-family: var(--mono); font-size: var(--small); line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--text); pointer-events: none; }
+.timechart-label[hidden] { display: none; }
+.timechart-label[data-tip] { pointer-events: auto; }
+.timechart-label[data-side="inside"] { z-index: 2; background: none; color: var(--room); font-weight: 700; }
+.timechart-row[data-chosen="true"] .timechart-label:not([data-side="inside"]) { background: none; }
+/* A row whose bars stand too close for that is taller: the bars sit low, and each time
+   stands over the end of its bar. */
+.timechart-row[data-tall="true"] { min-height: 2.5rem; }
+.timechart-row[data-tall="true"] .timechart-bar { top: 70%; }
+.timechart-label[data-side="above"] { top: 26%; }
+.timechart-ruler { visibility: hidden; top: 0; left: 0; transform: none; }
+/* A row the records hold no time for says so, in the place of a bar. */
+.timechart-silent { position: absolute; top: 50%; left: 0.4rem; transform: translateY(-50%); padding: 0.15rem 0.3rem; background: var(--room); font-size: var(--small); line-height: 1; white-space: nowrap; color: var(--soft); }
+.timechart-silent:empty { display: none; }
+
+/* The axis, the shortened stretches and the lines through the rows all share the track's width. */
+.timechart-axis, .timechart-breaks, .timechart-lengths, .timechart-marks { position: absolute; left: var(--name); right: 0; pointer-events: none; }
+/* A mark of the axis: its time on top, and a faint line down through the rows. */
+.timechart-axis { top: 0; bottom: 0; }
+.timechart-tick { position: absolute; top: 0; bottom: 0; left: calc(var(--x) * 100%); width: 0; border-left: 1px solid color-mix(in srgb, var(--line) 28%, transparent); }
+.timechart-tick > span { position: absolute; top: 0; left: 0; padding-left: 0.25rem; font-family: var(--mono); font-size: var(--small); line-height: var(--axis); white-space: nowrap; color: var(--soft); }
+/* The mark at the very end has its time on its left, so it stays inside the chart. */
+.timechart-tick[data-end="true"] > span { left: auto; right: 0; padding: 0 0.25rem 0 0; }
+.timechart-tick[data-quiet="true"] > span { display: none; }
+/* A shortened stretch: a hatched strip through every row. Its real length stands right on top of it. */
+.timechart-breaks, .timechart-marks { top: calc(var(--axis) + var(--over)); bottom: 0; }
+.timechart-break, .timechart-break-sample {
+  border-inline: 1.5px dashed var(--soft);
+  background: repeating-linear-gradient(120deg, transparent 0 0.28rem, color-mix(in srgb, var(--soft) 38%, transparent) 0.28rem 0.38rem), var(--room);
+}
+.timechart-break { position: absolute; top: 0; bottom: 0; left: calc(var(--x) * 100%); width: calc(var(--w) * 100%); }
+.timechart-lengths { top: var(--axis); height: var(--over); }
+.timechart-length { position: absolute; bottom: 0; left: calc((var(--x) + var(--w) / 2) * 100%); transform: translateX(-50%); padding: 0 0.2rem; background: var(--room); font-family: var(--mono); font-size: var(--small); line-height: 1.1rem; white-space: nowrap; color: var(--text); }
+/* Two lengths that would touch: the second stands one row up (timechart.js, tidy). */
+.timechart-length[data-row="2"] { bottom: 1.1rem; }
+.timechart-length[data-row="3"] { bottom: 2.2rem; }
+/* A moment that belongs to no row (the worker died): a line through all of them, with its words. */
+.timechart-mark { position: absolute; top: -0.2rem; bottom: 0; left: calc(var(--x) * 100%); width: 0; border-left: 2px dashed var(--red); z-index: 2; }
+.timechart-mark[hidden] { display: none; }
+.timechart-mark-words { position: absolute; bottom: 100%; left: -0.1rem; padding: 0 0.25rem; background: var(--room); font-family: var(--mono); font-size: var(--small); line-height: 1.1; white-space: nowrap; color: var(--red); }
+.timechart-mark[data-flip="true"] .timechart-mark-words { left: auto; right: -0.1rem; }
+/* Where the recording is now. */
+.timechart-now { position: absolute; top: calc(var(--axis) + var(--over)); bottom: 0; left: calc(var(--name) + (100% - var(--name)) * var(--x)); width: 0; border-left: 1.5px solid var(--text); pointer-events: none; }
+.timechart-now[hidden] { display: none; }
+
+@media (max-width: 46rem) {
+  /* A phone: the names get a narrow column, and a row's total stands under its name. */
+  .timechart, .timechart-steps { --name: 6.25rem; }
+  .timechart-name { flex-wrap: wrap; gap: 0 0.3rem; font-size: var(--small); }
+  .timechart-name-words { flex: 1 1 2.5rem; }
+  .timechart-total { flex: 1 1 100%; padding-left: 1.4rem; }
+  .timechart-total::before { content: ""; }
+}
+
+/* ---- Level 2: the opened box. ---- */
+.level2 {
+  --hue: var(--line);
+  display: grid;
+  gap: 1rem;
+  padding: 0.9rem 1.1rem 1.1rem;
+  border: 1.5px solid var(--hue);
+  border-radius: 0.2rem;
+  background: var(--pane);
+  scroll-margin: 0.5rem 0 1rem;
+}
+.level2[hidden] { display: none; }
+.level2 > * { min-width: 0; margin: 0; }
+.level2[data-belongs="people"] { border-radius: 1.1rem; }
+.level2[data-belongs="world"] { border-style: dashed; }
+.level2 h3 { margin: 0 0 0.45rem; font-family: var(--mono); font-stretch: 100%; font-size: var(--small); font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--soft); }
+.level2-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.1rem 1rem; }
+.level2-head > * { margin: 0; }
+.level2-level { grid-column: 1; font-family: var(--mono); font-size: var(--small); letter-spacing: 0.06em; text-transform: uppercase; color: var(--soft); }
+.level2-name { grid-column: 1; display: flex; align-items: center; gap: 0.55rem; font-size: 1.75rem; }
+.level2-name:focus { outline: none; }
+.level2-icon { width: 1.5rem; height: 1.5rem; }
+.level2-state { grid-column: 1; display: flex; flex-wrap: wrap; gap: 0.1rem 1rem; }
+.level2-state .state-mark { font-size: var(--data); }
+.level2-back { grid-column: 2; grid-row: 1 / span 3; align-self: start; display: inline-flex; align-items: center; gap: 0.4rem; min-height: 2.5rem; font-size: var(--normal); }
+.level2-back .icon { width: 1rem; height: 1rem; }
+
+/* One idea per row: a small quiet label, then its value. A line of text is at most about 70
+   characters wide: the text face is narrow, so that is 54 times the width of a "0". */
+.level2-facts { display: grid; gap: 0.5rem 0; margin: 0; }
+.level2-facts > div { display: grid; grid-template-columns: 10.5rem minmax(0, 1fr); align-items: baseline; gap: 0.1rem 1rem; }
+.level2-facts dt { font-family: var(--mono); font-size: var(--small); line-height: 1.5; letter-spacing: 0.06em; text-transform: uppercase; color: var(--soft); }
+.level2-facts dd { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.15rem 0.45rem; max-width: 54ch; min-width: 0; margin: 0; font-size: var(--normal); line-height: 1.4; }
+.level2-facts dd > span { min-width: 0; }
+/* The who symbol stands beside its sentence, also where the sentence takes two rows. */
+.level2-facts dd:has(> .who) { flex-wrap: nowrap; align-items: flex-start; }
+.level2-facts dd .who { margin-top: 0.05rem; }
+.level2-rows { gap: 0.3rem 0; }
+
+.level2-steps { display: grid; gap: 0.6rem; min-width: 0; }
+.level2-steps h3 { margin: 0; }
+.level2-hint, .level2-empty { max-width: 54ch; font-size: var(--normal); color: var(--soft); }
+/* A hint is help: small and quiet. */
+.level2-hint { font-size: var(--small); }
+.level2-runs { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.level2-run { min-height: 2.25rem; padding: 0.25rem 0.75rem; border: 0; border-radius: 0.6rem; background: var(--raised); color: var(--text); font: inherit; font-family: var(--mono); font-size: var(--small); cursor: pointer; }
+.level2-run:hover { background: var(--lift); }
+.level2-run[aria-pressed="true"] { background: var(--text); color: var(--room); font-weight: 700; }
+
+/* A change: before on the left, after on the right, line beside line. */
+.level2-change { display: grid; gap: 0.4rem; max-width: 52rem; }
+/* (`table.change`, not `.change`: the views have an older one-line `.change` of their own in
+   views.css, which loads later and would lay this table out as a row.) */
+table.change { display: table; width: 100%; border-collapse: collapse; table-layout: fixed; font-family: var(--mono); font-size: var(--data); line-height: 1.4; }
+.change th { width: 50%; padding: 0 0.6rem 0.2rem; font-size: var(--small); font-weight: 500; letter-spacing: 0.06em; text-align: left; text-transform: uppercase; color: var(--soft); }
+.change td { padding: 0.25rem 0.6rem; border-top: 1px solid color-mix(in srgb, var(--line) 30%, transparent); vertical-align: top; overflow-wrap: anywhere; }
+.change td + td { border-left: 1px solid color-mix(in srgb, var(--line) 30%, transparent); }
+.change td[data-change="removed"] { background: color-mix(in srgb, var(--red) 10%, transparent); }
+.change td[data-change="added"] { background: color-mix(in srgb, var(--green) 10%, transparent); }
+.change del { color: var(--red); text-decoration-thickness: 1px; }
+.change del::before { content: "- "; }
+.change ins { color: var(--green); text-decoration: none; }
+.change ins::before { content: "+ "; }
+
+.level2-notes { display: grid; gap: 0.5rem; }
+.level2-notes h3 { margin: 0; }
+.level2-notes p { max-width: 54ch; font-size: var(--normal); line-height: 1.5; }
+
+/* The way down to level 3: a record. It is flat, with a bar on its left edge, and carries
+   the mark for "this opens". A control is round and filled, so the two are told apart. */
+.level2-records { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1.5rem; padding-top: 0.9rem; border-top: 1px solid color-mix(in srgb, var(--line) 45%, transparent); }
+.level2-records h3 { margin: 0 0 0.15rem; }
+.level2-records p { font-size: var(--normal); color: var(--soft); }
+.level2-doors, .about-doors { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.step-open { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.5rem; padding: 0.35rem 0.8rem 0.35rem 0.7rem; border: 1px solid var(--line); border-left: 4px solid var(--text); border-radius: 0; background: var(--raised); color: var(--text); font: inherit; font-size: var(--normal); font-weight: 640; text-align: left; cursor: pointer; }
+.step-open.quiet { background: transparent; font-weight: 500; }
+.step-open:hover { background: var(--lift); border-color: var(--text); }
+.step-open .icon { width: 1rem; height: 1rem; flex: none; }
+
+@media (max-width: 46rem) {
+  .level2 { padding: 0.75rem 0.8rem 0.9rem; }
+  .level2-head { grid-template-columns: minmax(0, 1fr); }
+  .level2-back { grid-column: 1; grid-row: auto; justify-self: start; min-height: 2.75rem; }
+  .level2-facts > div { grid-template-columns: minmax(0, 1fr); }
+  .step-open { min-height: 2.75rem; }
+  .legend-place .legend { grid-template-columns: max-content; }
+  /* A finger needs 44 px. */
+  .legend-button { min-height: 2.75rem; }
+}
+
+/* ---- Motion: a working box breathes, and the arrow in use moves. With "reduce motion" on,
+   nothing moves. ---- */
+@media (prefers-reduced-motion: no-preference) {
+  .chain-box[data-state="working"] { animation: chain-breathe 1.6s ease-in-out infinite; }
+  .chain-box[data-state="working"] .chain-box-mark .icon { animation: chain-turn 1.8s linear infinite; }
+  .chain-cell[data-into="working"]::before { animation: chain-flow 0.5s linear infinite; }
+  .chain-return[data-used="now"] .chain-return-line path { animation: chain-dash 0.6s linear infinite; }
+  @keyframes chain-breathe { 50% { border-color: color-mix(in srgb, var(--blue) 40%, transparent); } }
+  @keyframes chain-turn { to { transform: rotate(360deg); } }
+  @keyframes chain-flow { to { background-position: 0.5rem 0; } }
+  @keyframes chain-dash { to { stroke-dashoffset: -10; } }
+}

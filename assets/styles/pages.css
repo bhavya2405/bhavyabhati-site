@@ -1,0 +1,426 @@
+/* The page kit: the look of every page outside the tour. Load it after site.css.
+   A page built from these pieces looks like the tour: the same colors (named in site.css), the
+   same type, the same lines and corners, lights for states, and no soft shadows.
+   The rules are written down in docs/DESIGN.md, under "The page kit", with the markup for each piece.
+
+   What is here, in this order:
+     the ground     body.sheet, .site-nav, .doc, .page-head, .eyebrow, .lead
+     sections       .section, .section-head, .plate
+     boxes          .panel (+ .sea, .orchid, .raised), .panel-head, .card-grid
+     numbers        .stat, .stat-row, .source, .kv, .meter, .pair
+     small marks    .light, .tag, .icon
+     controls       .chips, .search, .disclosure
+     tables         .table (+ .stack), .num, tr.opens, .row-open, .scroll-x
+     plain lines    .note-line, .limit, .well
+     the sheet      dialog.sheet (the pop-up of sheet.js; its frame is in panel.css)
+
+   Three things carry meaning everywhere, as in the tour:
+   - Hue says which world. Add the class "sea" (the outside world) or "orchid" (the people) to a
+     panel, a plate, a tag or a meter. Without one it is the system's own blue.
+   - A light says a state. Green, amber, red, blue and grey are never used for anything else.
+   - Size says how much. A meter is as long as its share.
+
+   CSS ideas used here, in plain words:
+   - A custom property (--hue) is a named value. A panel sets --hue once, and its outline, its
+     icon and its plate all read it. The class "sea" only changes that one value.
+   - color-mix(in srgb, var(--line) 50%, transparent) is a named color with less opacity. It is
+     how a fainter step of a color is made, so no color is ever typed in here.
+   - clip-path cuts an element to a shape. It makes the one cut corner of a thing of the outside
+     world. The slanted piece of the outline is then drawn back in as a thin stripe of a gradient.
+   - :has() looks inside: "tr:has(button:focus-visible)" is a row whose button has the keyboard.
+   - <details> and <summary> are the browser's own "press to open" pair. They work without a script.
+   - "@media (max-width: 46rem)" holds the rules for a phone. "(pointer: coarse)" is a touch screen. */
+
+/* ---- The ground ---- */
+
+/* A hairline: the system's line color, fainter. Used for the rules between things. */
+:root { --hair: color-mix(in srgb, var(--line) 50%, transparent); }
+
+/* body.sheet: the page is a drawing sheet, the same one as the tour's (stage.css): a faint grid
+   on the base color, a line every 1.5rem and a stronger one every 7.5rem. */
+body.sheet {
+  --grid: 1.5rem;
+  --grid-fine: color-mix(in srgb, var(--line) 6%, transparent);
+  --grid-bold: color-mix(in srgb, var(--line) 11%, transparent);
+  min-height: 100svh;
+  background-color: var(--room);
+  background-image:
+    linear-gradient(to right, var(--grid-bold) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-bold) 1px, transparent 1px),
+    linear-gradient(to right, var(--grid-fine) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-fine) 1px, transparent 1px);
+  background-size: calc(var(--grid) * 5) calc(var(--grid) * 5), calc(var(--grid) * 5) calc(var(--grid) * 5), var(--grid) var(--grid), var(--grid) var(--grid);
+  background-position: 50% 0;
+}
+/* The desk gets darker toward the edges of the window. This layer stays put while the page
+   scrolls and sits behind everything, so it never covers a word. */
+body.sheet::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(ellipse 85% 75% at 50% 38%, transparent 45%, color-mix(in srgb, var(--deep) 80%, transparent) 100%);
+}
+
+/* An icon from icons.js takes the size and the color of the text around it. (The same rule is in views.css.) */
+.icon { width: 1.15em; height: 1.15em; flex: none; vertical-align: -0.2em; }
+
+/* .site-nav: the slim bar under the header of a page. It holds the trail (.site-nav-trail):
+   where this page is, each step a link, the page itself as plain text. It is plain HTML in
+   each page, with no script. */
+.site-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 2rem;
+  max-width: 76rem;
+  margin: 0 auto;
+  padding: 0 clamp(1.25rem, 5vw, 3rem);
+  font-size: var(--normal);
+}
+.site-nav-trail { display: flex; align-items: center; margin: 0; padding: 0; list-style: none; }
+.site-nav-trail li { display: flex; align-items: center; flex: none; }
+.site-nav :is(a, span[aria-current]) { display: inline-flex; align-items: center; min-height: 2.75rem; white-space: nowrap; }
+.site-nav a { color: var(--soft); text-decoration: none; }
+.site-nav a:hover { color: var(--text); text-decoration: underline; text-decoration-thickness: 1.5px; }
+/* The mark between two steps of the trail. The second line gives it an empty spoken name, where the browser can. */
+.site-nav-trail li + li::before { content: "\203A"; content: "\203A" / ""; margin: 0 0.55rem; color: var(--line); font-family: var(--mono); }
+.site-nav-trail [aria-current] { color: var(--text); font-weight: 700; }
+/* One hairline under the bar, as wide as the page's content. */
+.site-nav::after { content: ""; flex: 0 0 100%; border-bottom: 1px solid var(--hair); }
+
+/* .doc: the page's container. .doc.narrow is for a page that is mostly reading. */
+.doc { max-width: 76rem; margin: 0 auto; padding: 0 clamp(1.25rem, 5vw, 3rem) 5rem; }
+.doc.narrow { max-width: 52rem; }
+.doc h3 { font-size: var(--large); }
+
+/* .page-head: the top of a page. An .eyebrow (which place this is, in small capitals), the h1,
+   one .lead sentence, and room for the one main .button. */
+.page-head { display: grid; justify-items: start; gap: 0.9rem; padding: clamp(2rem, 7vh, 4.5rem) 0 clamp(2rem, 5vh, 3rem); }
+.eyebrow { font-family: var(--mono); font-size: var(--small); letter-spacing: 0.06em; text-transform: uppercase; color: var(--soft); }
+.page-head h1 { max-width: 18ch; font-size: clamp(2.5rem, 7vw, 4.5rem); line-height: 0.98; text-wrap: balance; }
+.lead { max-width: 40rem; color: var(--soft); font-size: clamp(1.125rem, 2.2vw, 1.3125rem); line-height: 1.4; }
+.page-head .button { margin-top: 0.6rem; }
+
+/* ---- Sections ---- */
+
+/* .section: one part of a page. A 2px line is drawn above each. What is inside is spaced evenly,
+   so a page needs no spacing rules of its own. (":not(:first-child)" is "every child but the
+   first". Written this way the spacing wins over a piece's own "margin: 0".) */
+.section { padding: 2.25rem 0 2.75rem; border-top: 2px solid var(--hair); }
+.section > :not(:first-child) { margin-top: 1.25rem; }
+.section > p { max-width: 44rem; }
+
+/* .section-head: a number .plate, the h2, and one quiet line under it. */
+.section-head { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0.35rem 0.9rem; }
+.section-head h2 { font-size: clamp(1.625rem, 3.4vw, 2.125rem); text-wrap: balance; }
+.section-head p { grid-column: 2; max-width: 44rem; color: var(--soft); }
+.section > .section-head + * { margin-top: 1.5rem; }
+
+/* .plate: a small name plate, like the ones on the three worlds of the map. It holds a number
+   or one word. Square for the system, one cut corner for the outside world, round for the people. */
+.plate {
+  --hue: var(--line);
+  --hue-text: var(--soft);
+  display: inline-block;
+  padding: 0.22rem 0.65rem 0.28rem;
+  border-radius: 0.15rem;
+  background: color-mix(in srgb, var(--hue) 16%, transparent);
+  color: var(--hue-text);
+  font-stretch: 78%;
+  font-weight: 740;
+  font-size: var(--large);
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.plate.sea { --hue: var(--sea); --hue-text: var(--sea); padding-right: 0.95rem; border-radius: 0; clip-path: polygon(0 0, calc(100% - 0.6rem) 0, 100% 0.6rem, 100% 100%, 0 100%); }
+.plate.orchid { --hue: var(--orchid); --hue-text: var(--orchid); padding-inline: 0.85rem; border-radius: 2rem; }
+
+/* ---- Boxes ---- */
+
+/* .panel: the outlined box. An outline on the base color, never a filled block.
+   .panel.sea     a thing of the outside world: a sea outline and one cut corner
+   .panel.orchid  a thing of the people: an orchid outline and round corners
+   .panel.raised  the one that matters right now: a lighter ground and a 2px outline
+   A panel that is a link or a button lights up under the pointer, so it looks like it opens. */
+.panel {
+  --hue: var(--line);
+  --hue-text: var(--text);
+  --corner: 0.2rem;
+  --edge: 1.5px;
+  --ground: var(--room);
+  display: block;
+  padding: 1rem 1.15rem 1.15rem;
+  border: var(--edge) solid var(--hue);
+  border-radius: var(--corner);
+  background: var(--ground);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+}
+.panel > :not(:first-child) { margin-top: 0.75rem; }
+.panel.orchid { --hue: var(--orchid); --hue-text: var(--orchid); --corner: 1.1rem; }
+.panel.sea {
+  --hue: var(--sea);
+  --hue-text: var(--sea);
+  --cut: 1rem;
+  --corner: 0;
+  /* The top right corner is cut off, and the slanted line of the outline is drawn back in. */
+  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%);
+  background: linear-gradient(to top right, transparent calc(50% - 1.5px), var(--hue) calc(50% - 1.5px), var(--hue) calc(50% + 1.5px), transparent calc(50% + 1.5px)) top right / var(--cut) var(--cut) no-repeat border-box, var(--ground);
+}
+.panel.raised { --ground: var(--raised); --edge: 2px; }
+:is(a, button).panel { cursor: pointer; transition: background-color 160ms, border-color 160ms; }
+:is(a, button).panel:hover { --ground: var(--raised); --hue: var(--text); }
+:is(a, button).panel.sea:focus-visible { outline-offset: -5px; } /* the cut would clip a ring drawn outside */
+
+/* .panel-head: the first line of a panel. An icon in the panel's hue, the title, and an optional
+   .panel-slot at the right end (a light, a tag, an arrow). */
+.panel-head { display: flex; align-items: center; gap: 0.6rem; }
+.panel-head > .icon { width: 1.25rem; height: 1.25rem; color: var(--hue-text); }
+.panel-head :is(h2, h3, h4) { min-width: 0; font-size: var(--large); }
+.panel-slot { display: inline-flex; align-items: center; gap: 0.5rem; margin-left: auto; }
+.panel.sea .panel-slot { margin-right: 0.75rem; } /* clear of the cut corner */
+
+/* .card-grid: panels side by side, as many as fit. Each is at least 18rem wide, and one fills a phone. */
+.card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr)); gap: 1rem; }
+.card-grid > * { margin: 0; }
+
+/* ---- Numbers ---- */
+
+/* .stat: one large figure (strong) with what it means in a few words (span), and an optional
+   .source under it. .stat.big is the one number of a screen. .stat-row puts a few side by side. */
+.stat { display: grid; justify-items: start; align-content: start; gap: 0.2rem; margin: 0; }
+.stat strong { font-stretch: 78%; font-weight: 740; font-size: 2.4rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.stat.big strong { font-size: clamp(3.25rem, 11vw, 4.5rem); }
+.stat > span { max-width: 18rem; color: var(--soft); font-size: var(--normal); line-height: 1.35; }
+.stat.big > span { font-size: var(--normal); }
+.stat-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1.5rem clamp(1.5rem, 5vw, 3.5rem); }
+
+/* .source: where a number comes from (the file, the task, the date). Quiet and in mono. It is
+   a <details>, so it opens on a press, and the small arrow before its words turns when it does. */
+.source { font-family: var(--mono); font-size: var(--small); color: var(--soft); }
+.source > summary { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2rem; cursor: pointer; list-style: none; }
+.source > summary::-webkit-details-marker { display: none; }
+.source > summary::before, .disclosure > summary::after, .row-open::before {
+  /* A small arrow, drawn as two sides of a square and turned. It needs no icon file. */
+  content: "";
+  flex: none;
+  width: 0.4rem;
+  height: 0.4rem;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(-45deg);
+  transition: transform 160ms;
+}
+.source > summary:hover { color: var(--text); }
+.source[open] > summary::before { transform: rotate(45deg); }
+.source > :not(summary) { margin: 0.1rem 0 0.5rem; padding: 0.5rem 0.7rem; border: 1px solid var(--hair); background: var(--deep); overflow-wrap: anywhere; }
+
+/* .kv: a small list of facts, a name and its value on each row, in mono.
+   Markup: <dl class="kv"><dt>file</dt><dd>data/...</dd> ... </dl> */
+.kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.25rem 1rem; margin: 0; font-family: var(--mono); font-size: var(--data); line-height: 1.45; }
+.kv dt { color: var(--soft); }
+.kv dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.source .kv { font-size: var(--small); }
+
+/* .meter: size says how much. A thin outlined bar, filled up to its share (0 to 1), which the
+   markup gives as style="--share:0.61". The number always stands beside it.
+   .meter.quiet is the fainter one of two (a "before"). .sea and .orchid take a world's hue. */
+.meter {
+  --fill: var(--text);
+  display: block;
+  min-width: 3rem;
+  height: 0.55rem;
+  border: 1px solid var(--line);
+  background: linear-gradient(to right, var(--fill) calc(var(--share, 0) * 100%), transparent 0) border-box;
+}
+.meter.quiet { --fill: var(--line); }
+.meter.sea { --fill: var(--sea); }
+.meter.orchid { --fill: var(--orchid); }
+
+/* .pair: two meters one above the other, for before and after. Each row is a .pair-label, a
+   .meter and a .pair-value. The rows share their columns, so the two bars can be compared. */
+.pair { display: grid; grid-template-columns: max-content minmax(3rem, 1fr) max-content; align-items: center; gap: 0.35rem 0.7rem; font-family: var(--mono); font-size: var(--small); font-variant-numeric: tabular-nums; }
+.pair-label { color: var(--soft); }
+.pair-value { text-align: right; }
+
+/* ---- Small marks ---- */
+
+/* .light: a state, as a shape, a color and a word: <span class="light" data-state="done">passed</span>.
+   The shapes and colors are the ones on the tiles of the map (tiles.css):
+   quiet a grey ring (not reached), working a blue dot with a halo, done a green dot, waiting an
+   amber dot with a halo, failed a red square, stopped a grey square, changed a white square. */
+.light { display: inline-flex; align-items: center; gap: 0.5rem; font-family: var(--mono); font-size: var(--small); line-height: 1.35; color: var(--soft); white-space: nowrap; }
+.light::before { content: ""; flex: none; width: 0.6rem; height: 0.6rem; margin: 0 3px; border: 1.5px solid var(--grey); border-radius: 50%; }
+.light[data-state="working"]::before { border: 0; background: var(--blue); box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 30%, transparent); }
+.light[data-state="done"]::before { border: 0; background: var(--green); }
+.light[data-state="waiting"]::before { border: 0; background: var(--amber); box-shadow: 0 0 0 3px color-mix(in srgb, var(--amber) 30%, transparent); }
+.light[data-state="changed"]::before { border: 0; border-radius: 0.1rem; background: var(--text); }
+.light[data-state="stopped"]::before { border: 0; border-radius: 0.1rem; background: var(--grey); }
+.light[data-state="failed"]::before { border: 0; border-radius: 0.1rem; background: var(--red); }
+
+/* .tag: a small label in mono: a kind, a group, a model's name. .tag.sea and .tag.orchid take a world's hue. */
+.tag { display: inline-block; padding: 0.1rem 0.45rem; border: 1px solid var(--line); border-radius: 0.2rem; font-family: var(--mono); font-size: var(--small); line-height: 1.5; color: var(--text); white-space: nowrap; }
+.tag.sea { border-color: var(--sea); color: var(--sea); }
+.tag.orchid { border-color: var(--orchid); border-radius: 1rem; padding-inline: 0.6rem; color: var(--orchid); }
+
+/* ---- Controls ---- */
+
+/* .chips: a row of filter buttons. The pressed one (aria-pressed="true") is filled, like a
+   chosen tab in a view. A count inside a chip goes in a .chip-count. */
+.chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.chips button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+  padding: 0.2rem 0.85rem;
+  border: 1.5px solid var(--line);
+  border-radius: 0.3rem;
+  background: var(--room);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--normal);
+  cursor: pointer;
+  transition: background-color 160ms, border-color 160ms;
+}
+.chips button:hover { border-color: var(--text); }
+.chips button[aria-pressed="true"] { border-color: var(--text); background: var(--text); color: var(--room); }
+.chip-count { font-family: var(--mono); font-size: var(--small); font-variant-numeric: tabular-nums; opacity: 0.8; }
+
+/* .search: a search field with its label above it and an icon inside it.
+   Markup: <label class="search"><span class="search-label">Search</span>
+           <span class="search-field">(icon)<input type="search"></span></label> */
+.search { display: grid; gap: 0.3rem; max-width: 26rem; }
+.search-label { font-family: var(--mono); font-size: var(--small); letter-spacing: 0.06em; text-transform: uppercase; color: var(--soft); }
+.search-field { display: flex; align-items: center; gap: 0.6rem; min-height: 2.75rem; padding: 0 0.8rem; border: 1.5px solid var(--line); border-radius: 0.3rem; background: var(--deep); color: var(--soft); }
+.search-field:hover { border-color: var(--text); }
+.search-field input { flex: 1; min-width: 0; height: 2.6rem; padding: 0; border: 0; background: none; color: var(--text); font: inherit; outline: none; }
+.search-field input::placeholder { color: var(--soft); opacity: 1; }
+/* The keyboard's ring goes around the whole field, not only around the words in it. */
+.search-field:has(input:focus-visible) { border-color: var(--text); outline: 3px solid var(--focus); outline-offset: 3px; }
+
+/* .disclosure: detail on request. A <details> with an outline. The arrow at the end of its
+   summary turns when it opens. What it holds goes in a .disclosure-body. */
+.disclosure { border: 1px solid var(--line); border-radius: 0.2rem; background: var(--room); }
+.disclosure > summary { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; padding: 0.4rem 1rem; cursor: pointer; list-style: none; transition: background-color 160ms; }
+.disclosure > summary::-webkit-details-marker { display: none; }
+.disclosure > summary::after { margin: 0 0.2rem 0.2rem auto; transform: rotate(45deg); }
+.disclosure > summary:hover { background: var(--raised); }
+.disclosure[open] > summary { border-bottom: 1px solid var(--hair); }
+.disclosure[open] > summary::after { margin-bottom: -0.2rem; transform: rotate(-135deg); }
+.disclosure-body { padding: 0.9rem 1rem 1rem; }
+.disclosure-body > :not(:first-child) { margin-top: 0.75rem; }
+
+/* ---- Tables ---- */
+
+/* .table: a data table. Ruled rows, data in mono, numbers right-aligned in a .num cell so they
+   line up. The first cell of a row (a <th scope="row">, or a cell with class "plain") is a plain
+   label in the sans face. Put a wide table inside a .scroll-x, so it scrolls sideways in its own box.
+   tr.opens     a row that opens something. It lights up under the pointer. Its first cell holds
+                a <button class="row-open"> with the row's name (page.js: rowOpener).
+   .table.stack on a phone each row becomes a small card. Every cell says its column's name,
+                taken from its data-label. */
+.table { width: 100%; border-collapse: collapse; border: 1px solid var(--line); background: var(--room); }
+.table :is(th, td) { padding: 0.6rem 0.9rem; border-bottom: 1px solid var(--hair); text-align: left; vertical-align: top; }
+.table td { font-family: var(--mono); font-size: var(--data); line-height: 1.5; overflow-wrap: anywhere; }
+.table thead th { border-bottom-color: var(--line); background: var(--deep); font-family: var(--mono); font-size: var(--small); font-weight: 400; letter-spacing: 0.06em; text-transform: uppercase; color: var(--soft); white-space: nowrap; }
+.table :is(tbody th, td.plain) { font-family: var(--sans); font-size: var(--normal); font-weight: 400; line-height: 1.4; }
+.table tbody tr:last-child > * { border-bottom: 0; }
+.table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.table tr.opens { cursor: pointer; transition: background-color 160ms; }
+.table tr.opens:hover { background: var(--raised); }
+.table tr.opens:has(.row-open:focus-visible) { outline: 3px solid var(--focus); outline-offset: -3px; }
+.row-open { display: inline-flex; align-items: baseline; gap: 0.6rem; padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.row-open::before { position: relative; top: -0.15em; }
+.row-open:focus-visible { outline: none; } /* the ring is drawn around the whole row */
+.scroll-x { overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+
+/* ---- Plain lines ---- */
+
+/* .note-line: the one plain line that says what the visitor is looking at ("A replay of real
+   runs."). Give it an icon from icons.js, or none: then a small "i" mark is drawn. */
+.note-line { display: flex; align-items: flex-start; gap: 0.6rem; max-width: 46rem; color: var(--soft); font-size: var(--normal); }
+.note-line > .icon { margin-top: 0.2em; color: var(--text); }
+.note-line:not(:has(> .icon))::before { content: "i"; flex: none; display: grid; place-items: center; width: 1.15rem; height: 1.15rem; margin-top: 0.12em; border: 1.5px solid currentColor; border-radius: 50%; font-family: var(--mono); font-size: var(--small); font-weight: 700; line-height: 1; }
+
+/* .limit: a stated limit ("One laptop, 18 pages."). A dashed outline: it marks an edge.
+   Markup: <p class="limit"><strong>Limit</strong> The words.</p> */
+.limit { max-width: 46rem; padding: 0.6rem 0.9rem; border: 1.5px dashed var(--line); border-radius: 0.2rem; color: var(--soft); font-size: var(--normal); }
+.limit strong { margin-right: 0.6rem; font-family: var(--mono); font-size: var(--small); font-weight: 400; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text); }
+
+/* .well: code or data, as it is, in a dark box that scrolls. Use it on a <pre>. It is the same
+   box as pre.code inside a view (views.css), for a page that does not load the views. */
+.well {
+  max-height: 24rem;
+  margin: 0;
+  padding: 0.75rem 0.9rem;
+  overflow: auto;
+  border: 1px solid var(--line);
+  background: var(--deep);
+  font-family: var(--mono);
+  font-size: var(--data);
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+
+/* ---- The sheet (sheet.js) ---- */
+
+/* dialog.sheet: the pop-up any page can open. Its frame, head and foot are the tour's pop-up
+   (panel.css, the classes that start with "inside"). Only what differs is here: a normal sheet
+   is narrower than the tour's, and a wide one (data-wide) keeps the tour's width. */
+dialog.sheet:not([data-wide]) { width: min(52rem, 100vw - 2 * var(--gap)); min-height: min(16rem, 100dvh - 2 * var(--gap)); }
+.sheet-body > :not(:first-child) { margin-top: 1rem; }
+/* A sheet with no headline (a picture): its name stands in the middle of the head. */
+.inside-part.alone { grid-row: 1 / -1; align-self: center; }
+.sheet-foot-slot { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.sheet-foot-slot:empty { display: none; }
+/* One picture, large (openPicture). These rules and the one above are also in views.css, for the tour. */
+.sheet-picture { margin: 1.25rem 0 0; }
+.sheet-picture-frame { overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.sheet-picture img { display: block; max-width: 100%; height: auto; margin: 0 auto; border: 1px solid var(--line); }
+.sheet-picture figcaption { margin-top: 0.6rem; max-width: 46rem; color: var(--soft); }
+/* On a phone the picture keeps a size that can be read, and its frame scrolls sideways. */
+@media (max-width: 46rem) { .sheet-picture img { max-width: 56rem; margin: 0; } }
+
+/* ---- On a phone ---- */
+
+@media (max-width: 46rem) {
+  /* The bar: the trail on one row. A row that is too
+     long scrolls sideways. The ring of the keyboard is drawn inside, where it is not cut off. */
+  .site-nav { display: block; padding: 0; border-bottom: 1px solid var(--hair); }
+  .site-nav::after { content: none; }
+  .site-nav-trail { padding: 0 1.25rem; overflow-x: auto; scrollbar-width: none; }
+  .site-nav :is(a, span[aria-current]):focus-visible { outline-offset: -3px; }
+
+  .section-head p { grid-column: 1 / -1; }
+  .chips button { min-height: 2.75rem; }
+  .source > summary { min-height: 2.75rem; }
+
+  /* A stacked table: the head row is kept for a screen reader only, every row is a card, the
+     row's name is on top, and the other cells sit two by two with their column's name above. */
+  .table.stack { display: block; border: 0; background: none; }
+  .table.stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .table.stack tbody { display: grid; gap: 0.75rem; }
+  .table.stack tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem 1rem; padding: 0.8rem 0.9rem 0.9rem; border: 1.5px solid var(--line); border-radius: 0.2rem; background: var(--room); }
+  .table.stack :is(th, td) { display: block; padding: 0; border: 0; }
+  .table.stack tr > :first-child { grid-column: 1 / -1; }
+  .table.stack .num { text-align: left; }
+  .table.stack [data-label]::before { content: attr(data-label); display: block; margin-bottom: 0.1rem; font-family: var(--mono); font-size: var(--small); font-weight: 400; letter-spacing: 0.06em; text-transform: uppercase; color: var(--soft); }
+  .row-open { min-height: 2.75rem; align-items: center; }
+  .row-open::before { top: 0; }
+
+}
+
+/* A touch screen of any width: a finger needs 44 px. */
+@media (pointer: coarse) {
+  .chips button, .source > summary { min-height: 2.75rem; }
+  .row-open { min-height: 2.75rem; align-items: center; }
+}

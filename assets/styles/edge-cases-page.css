@@ -1,0 +1,238 @@
+/* This page's own styles. Every rule starts with .edge-cases-page. The shared pieces are in pages.css.
+
+   What is here, in this order:
+     the top        the words on the left, the number on the right
+     start here     .start: two short lists of rows that open in place
+     the picture    .chart: one square (.mark) per problem, a column per task, a row per group
+     the controls   the search and the two rows of chips, the line that counts
+     the list       a heading per group, and rows (.entry) that open in place
+     on a phone
+
+   CSS ideas used here, in plain words:
+   - The picture is a grid. The script gives each piece its place as two custom properties
+     (--col and --row), and the rules here turn them into grid-column and grid-row.
+   - Two things can sit in the same grid cells. A task's button covers its whole column, over
+     the squares, so a press anywhere on the column counts.
+   - "flex-wrap: wrap-reverse" fills a box from the bottom up: the squares of a cell stack
+     upward, two to a line, like bricks.
+   - "position: sticky; left: 0" keeps the group names in view while the picture scrolls sideways.
+   - "writing-mode: vertical-rl" writes a label top to bottom, so 49 task numbers fit side by side. */
+
+/* Something the script hides stays hidden, whatever display another rule gives it. */
+.edge-cases-page [hidden] { display: none !important; }
+
+/* ---- The top ---- */
+
+/* A little less air than the kit gives, so the picture is in view when the page opens. */
+.edge-cases-page .page-head { grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 1.5rem 3rem; padding: clamp(1.75rem, 5vh, 3rem) 0 clamp(1.5rem, 4vh, 2.25rem); }
+.edge-cases-page .head-words { display: grid; justify-items: start; gap: 0.9rem; }
+.edge-cases-page .head-numbers { display: grid; gap: 0.6rem; width: 19rem; }
+
+/* ---- Start here ---- */
+
+/* Two short lists side by side. Each row opens in place. A list is half as wide
+   as the page, so the three texts of an opened row stand one under the other. */
+.edge-cases-page .start { padding: 1.5rem 0 2rem; }
+.edge-cases-page .start > .section-head + * { margin-top: 1rem; }
+.edge-cases-page .start-lists { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 1.25rem 1.5rem; }
+.edge-cases-page .start-list { display: grid; gap: 0.5rem; }
+.edge-cases-page .start-list .entry .parts { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+.edge-cases-page .start-list .entry .part { padding: 0; border-left: 0; }
+
+/* ---- The picture ---- */
+
+.edge-cases-page .picture { padding-top: 1.75rem; }
+.edge-cases-page .picture .section-head p { max-width: none; }
+.edge-cases-page .legend { display: flex; margin: 0; flex-wrap: wrap; gap: 0.4rem 1.5rem; padding: 0; list-style: none; font-family: var(--mono); font-size: var(--small); color: var(--soft); }
+.edge-cases-page .legend li { display: flex; align-items: center; gap: 0.5rem; }
+.edge-cases-page .legend .mark[data-off] { opacity: 0.4; } /* a little stronger than in the picture, so it can be seen alone */
+
+.edge-cases-page .chart {
+  display: grid;
+  grid-template-columns: max-content repeat(var(--tasks), minmax(1.125rem, 1fr));
+  grid-template-rows: repeat(var(--groups), minmax(2.25rem, auto)) 3.25rem;
+  border: 1.5px solid var(--line);
+  border-radius: 0.2rem;
+  background: var(--room);
+}
+.edge-cases-page .section > .scroll-x:has(.chart) { margin-top: 0.6rem; }
+
+/* The line under a group's row. */
+.edge-cases-page .chart-band { grid-column: 1 / -1; grid-row: var(--row); border-bottom: 1px solid var(--hair); pointer-events: none; }
+
+/* A group's name, at the left of its row. It is a button: pressed, it is filled, like a chip. */
+.edge-cases-page .chart-group {
+  grid-column: 1;
+  grid-row: var(--row);
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.9rem;
+  padding: 0 0.8rem;
+  border: 0;
+  border-right: 1px solid var(--hair);
+  border-bottom: 1px solid var(--hair);
+  background: var(--room);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--normal);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 160ms;
+}
+.edge-cases-page .chart-group:hover { background: var(--raised); }
+.edge-cases-page .chart-group[aria-pressed="true"] { background: var(--text); color: var(--room); }
+.edge-cases-page .chart-group:focus-visible { outline-offset: -3px; }
+.edge-cases-page .chart-corner {
+  grid-column: 1;
+  grid-row: var(--row);
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  padding: 0 0.8rem;
+  border-right: 1px solid var(--hair);
+  background: var(--room);
+  font-family: var(--mono);
+  font-size: var(--small);
+  color: var(--soft);
+  white-space: nowrap;
+}
+
+/* The squares of one task in one group. They fill from the bottom up, two to a line. */
+.edge-cases-page .chart-cell {
+  grid-column: var(--col);
+  grid-row: var(--row);
+  justify-self: center;
+  display: flex;
+  flex-wrap: wrap-reverse;
+  align-content: flex-start;
+  gap: 0.125rem;
+  width: 1rem;
+  padding: 0.3rem 0;
+  pointer-events: none;
+}
+
+/* One problem. Filled: its proof is named. Hollow: no proof is named. Faint: the filters leave it out. */
+.edge-cases-page .mark { flex: none; display: block; width: 0.4375rem; height: 0.4375rem; background: var(--text); transition: opacity 160ms; }
+.edge-cases-page .mark.none { border: 1.5px solid var(--text); background: none; }
+.edge-cases-page .mark[data-off] { opacity: 0.2; }
+
+/* A task's button: the whole column, with the task's number written upward at its foot. */
+.edge-cases-page .chart-task {
+  grid-column: var(--col);
+  grid-row: 1 / -1;
+  z-index: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0 0 0.45rem;
+  border: 0;
+  background: none;
+  color: var(--soft);
+  font-family: var(--mono);
+  font-size: var(--small);
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 160ms;
+}
+.edge-cases-page .chart-task span { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; }
+.edge-cases-page .chart-task:hover { background: color-mix(in srgb, var(--line) 22%, transparent); color: var(--text); }
+.edge-cases-page .chart-task[aria-pressed="true"] { background: color-mix(in srgb, var(--line) 22%, transparent); box-shadow: inset 0 0 0 1.5px var(--text); color: var(--text); }
+.edge-cases-page .chart-task:focus-visible { z-index: 3; outline-offset: -2px; }
+
+/* Over the picture: what the column under the pointer is. Under it: what the squares mean, and the way down to the list. */
+.edge-cases-page .readout { font-size: var(--normal); }
+.edge-cases-page .under-chart { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 2rem; }
+.edge-cases-page .read { display: inline-flex; align-items: center; gap: 0.5rem; flex: none; }
+.edge-cases-page .read:disabled { opacity: 0.55; cursor: default; }
+
+/* ---- The controls ---- */
+
+.edge-cases-page .controls { display: grid; grid-template-columns: minmax(0, 26rem) minmax(0, 1fr); align-items: end; gap: 1.1rem 2.5rem; }
+.edge-cases-page .filter { display: grid; gap: 0.35rem; }
+.edge-cases-page .filter:nth-child(n + 3) { grid-column: 1 / -1; }
+
+.edge-cases-page .tally-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1.5rem; min-height: 2.75rem; }
+.edge-cases-page .tally { color: var(--soft); }
+.edge-cases-page .tally strong { color: var(--text); font-stretch: 78%; font-weight: 740; font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+
+/* Nothing matches: a dashed box, because it marks an edge, with the way back in it. */
+.edge-cases-page .empty { display: grid; justify-items: start; gap: 0.6rem; padding: 1.5rem; border: 1.5px dashed var(--line); border-radius: 0.2rem; }
+.edge-cases-page .empty > .icon { width: 1.75rem; height: 1.75rem; color: var(--soft); }
+
+/* ---- The list ---- */
+
+.edge-cases-page .group + .group { margin-top: 2rem; }
+.edge-cases-page .group h3 { display: flex; align-items: baseline; gap: 0.7rem; margin-bottom: 0.7rem; }
+.edge-cases-page .group-count { font-family: var(--mono); font-stretch: 100%; font-weight: 400; font-size: var(--data); letter-spacing: 0; color: var(--soft); font-variant-numeric: tabular-nums; }
+
+/* The rows of a group share one outline. Each row is a kit .disclosure without its own box. */
+.edge-cases-page .entries { margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: 0.2rem; background: var(--room); }
+.edge-cases-page .entries > li { scroll-margin-top: 1rem; }
+.edge-cases-page .entry { border: 0; border-radius: 0; background: none; }
+.edge-cases-page .entries > li:not(:last-child) > .entry { border-bottom: 1px solid var(--hair); }
+.edge-cases-page .entry > summary { gap: 0.5rem 1rem; padding: 0.45rem 1rem; }
+.edge-cases-page .entry-title { flex: 1; min-width: 0; }
+/* The group, the task and the gap line up down the list, so the eye can run along a column. */
+.edge-cases-page .entry-meta { flex: none; display: grid; grid-template-columns: 13.5rem 5rem 15rem; align-items: center; justify-items: start; gap: 0.5rem; }
+.edge-cases-page .entry-gaps { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.edge-cases-page .entry-task { font-family: var(--mono); font-size: var(--small); color: var(--soft); white-space: nowrap; }
+/* "not changed then" and "no proof named": dashed labels, because each marks a gap. */
+.edge-cases-page .tag.gap { border-style: dashed; color: var(--soft); }
+
+/* An opened row: a lighter ground and a bright line down its left side. */
+.edge-cases-page .entry[open] { background: var(--pane); box-shadow: inset 2px 0 0 var(--text); }
+.edge-cases-page .entry .disclosure-body { padding: 1rem 1rem 0.9rem; }
+
+/* The three texts, side by side: the problem, what I changed, the proof. */
+.edge-cases-page .parts { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.1fr) minmax(0, 1fr); margin: 0; }
+.edge-cases-page .part { padding: 0 1.5rem; border-left: 1px solid var(--hair); }
+.edge-cases-page .part:first-child { padding-left: 0; border-left: 0; }
+.edge-cases-page .part:last-child { padding-right: 0; }
+.edge-cases-page .part dd { margin: 0.4rem 0 0; font-size: var(--normal); line-height: 1.5; overflow-wrap: anywhere; }
+.edge-cases-page .part.gap dd { padding: 0.4rem 0.7rem; border: 1.5px dashed var(--line); border-radius: 0.2rem; color: var(--soft); }
+/* Under a proof: the place on this site that shows the doc the proof names. */
+.edge-cases-page .part dd.shown-here { color: var(--soft); font-size: var(--normal); }
+.edge-cases-page .part dd.shown-here a { color: var(--text); }
+
+/* The known words of the entry's title, each to press for its one line. */
+.edge-cases-page .title-words { margin-top: 1rem; color: var(--soft); font-size: var(--normal); }
+
+.edge-cases-page .entry-source { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 1.5rem; padding-top: 0.6rem; border-top: 1px solid var(--hair); font-family: var(--mono); font-size: var(--small); color: var(--soft); overflow-wrap: anywhere; }
+.edge-cases-page .entry-source a { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 2rem; color: var(--soft); white-space: nowrap; }
+.edge-cases-page .entry-source a:hover { color: var(--text); }
+
+.edge-cases-page .more { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+
+/* ---- On a phone ---- */
+
+@media (max-width: 62rem) {
+  /* The window is narrower than the picture: its columns keep a width a finger can hit, and it scrolls sideways. */
+  .edge-cases-page .chart { grid-template-columns: max-content repeat(var(--tasks), 1.5rem); width: max-content; }
+  .edge-cases-page .parts { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  .edge-cases-page .part { padding: 0; border-left: 0; }
+}
+
+@media (max-width: 46rem) {
+  .edge-cases-page .page-head { grid-template-columns: minmax(0, 1fr); }
+  .edge-cases-page .start-lists { grid-template-columns: minmax(0, 1fr); }
+  .edge-cases-page .head-numbers { width: auto; max-width: 22rem; }
+  .edge-cases-page .chart-group { min-height: 2.75rem; padding: 0 0.6rem; font-size: var(--normal); }
+  .edge-cases-page .chart-corner { padding: 0 0.6rem; }
+  .edge-cases-page .read { width: 100%; justify-content: center; }
+  .edge-cases-page .controls { grid-template-columns: minmax(0, 1fr); }
+  /* A row: the title on the first line, then its labels, with the arrow at the end. */
+  .edge-cases-page .entry > summary { flex-wrap: wrap; padding: 0.7rem 0.9rem; }
+  .edge-cases-page .entry-title { flex-basis: 100%; }
+  /* A row under "Start here" has a title only, so its arrow stays beside it. */
+  .edge-cases-page .start-list .entry > summary { flex-wrap: nowrap; }
+  .edge-cases-page .start-list .entry-title { flex-basis: 0; }
+  .edge-cases-page .entry-meta { display: flex; flex-wrap: wrap; flex: 1; }
+  .edge-cases-page .entry-source a { min-height: 2.75rem; }
+}

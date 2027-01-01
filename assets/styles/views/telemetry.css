@@ -1,0 +1,163 @@
+/* The view "telemetry". Every rule here starts with .v-telemetry so it cannot touch another view.
+
+   The layout follows Grafana's trace view: a name column on the left, one time axis on top,
+   one bar per span. Three fills say what kind of time a bar is, here and in the share bar:
+   model calls are filled with --text, tool calls with --line, a run is an outline.
+
+   A front-end idea used here, in plain words: a "container query" (@container) changes the
+   layout by the width of the view itself, not of the window. So the waterfall puts each name
+   above its bar whenever the view is narrow, on a phone or in a narrow pop-up.
+
+   color-mix(in srgb, var(--lift) 55%, transparent) is a named color with less opacity. */
+
+.v-telemetry { container-type: inline-size; }
+.v-telemetry .tm { --names: 26rem; }
+
+/* The three fills. */
+.v-telemetry [data-kind="model"] { --fill: var(--text); --edge: var(--text); }
+.v-telemetry [data-kind="tool"] { --fill: var(--line); --edge: var(--line); }
+.v-telemetry [data-kind="run"] { --fill: transparent; --edge: var(--text); }
+
+/* The answer, then the same answer as one bar cut in three. */
+.v-telemetry .answer { margin-bottom: 0.75rem; }
+.v-telemetry .tm-share { margin-bottom: 2rem; }
+.v-telemetry .tm-share-bar { display: flex; gap: 3px; height: 2rem; }
+.v-telemetry .tm-piece { min-width: 0.5rem; border: 1.5px solid var(--edge); border-radius: 0.2rem; background: var(--fill); }
+.v-telemetry .tm-legend { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; margin: 0.5rem 0 0; padding: 0; list-style: none; font-size: var(--normal); }
+.v-telemetry .tm-legend li { display: flex; align-items: center; gap: 0.45rem; }
+.v-telemetry .tm-legend-all { margin-left: auto; color: var(--soft); }
+.v-telemetry .tm-legend-time { font-family: var(--mono); font-size: var(--data); font-variant-numeric: tabular-nums; color: var(--soft); }
+.v-telemetry .tm-swatch { flex: none; width: 0.8rem; height: 0.8rem; border: 1.5px solid var(--edge); border-radius: 0.15rem; background: var(--fill); }
+
+/* What the telemetry does not have: one plain line, with a mark. Amber is not used: nobody is waited for.
+   It is a fact about the record, so it is drawn in the text color with a dashed outline. */
+.v-telemetry .tm-missing { display: flex; gap: 0.6rem; margin: 0 0 1.25rem; padding: 0.6rem 0.8rem; border: 1.5px dashed var(--text); border-radius: 0.2rem; font-size: var(--normal); }
+.v-telemetry .tm-missing .icon { flex: none; margin-top: 0.15rem; }
+.v-telemetry .tm-missing span { color: var(--soft); }
+.v-telemetry .tm-missing strong { color: var(--text); }
+
+/* More than two runs: tabs choose whose waterfall shows. A tab has the run's place and, small, what it is. */
+.v-telemetry .tabs { margin-bottom: 0.6rem; }
+.v-telemetry .tab { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0.1rem; padding-block: 0.35rem; text-align: left; line-height: 1.2; }
+.v-telemetry .tm-tab-name { font-weight: 700; }
+.v-telemetry .tm-tab-about { font-family: var(--mono); font-size: var(--small); font-weight: 400; opacity: 0.85; }
+
+/* The waterfall. The head holds the count of spans and the time axis. */
+.v-telemetry .tm-chart { border: 1px solid var(--line); border-radius: 0.2rem; background: var(--room); }
+.v-telemetry .tm-head { display: grid; grid-template-columns: var(--names) minmax(0, 1fr); align-items: end; border-bottom: 1px solid var(--line); background: var(--deep); }
+.v-telemetry .tm-count { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.25rem; padding: 0.45rem 0.75rem; color: var(--soft); font-size: var(--normal); }
+.v-telemetry .tm-axis-name { margin-left: auto; font-size: var(--small); }
+/* "scripted", small, beside a run whose model is a scripted stand-in. */
+.v-telemetry .tm-tag { flex: none; margin-left: auto; padding: 0 0.35rem; border: 1px dashed currentColor; border-radius: 0.2rem; font-family: var(--mono); font-size: var(--small); font-weight: 400; opacity: 0.85; }
+.v-telemetry .tm-axis { position: relative; height: 2rem; margin-right: 0.75rem; font-family: var(--mono); font-size: var(--small); color: var(--soft); }
+.v-telemetry .tm-mark { position: absolute; bottom: 0; padding: 0 0 0.3rem 0.3rem; border-left: 1px solid var(--line); white-space: nowrap; }
+.v-telemetry .tm-mark.at-end { padding: 0 0.3rem 0.3rem 0; border-left: 0; border-right: 1px solid var(--line); transform: translateX(-100%); }
+
+/* The rows. The grid lines of the axis run down behind every row. */
+.v-telemetry .tm-rows { position: relative; isolation: isolate; }
+.v-telemetry .tm-grid { position: absolute; z-index: -1; top: 0; bottom: 0; left: var(--names); right: 0.75rem; }
+.v-telemetry .tm-gridline { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line); opacity: 0.3; }
+.v-telemetry .tm-group + .tm-group { border-top: 1px solid var(--line); }
+
+.v-telemetry .tm-row {
+  display: grid;
+  grid-template-columns: var(--names) minmax(0, 1fr);
+  align-items: stretch;
+  width: 100%;
+  min-height: 2.25rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+.v-telemetry button.tm-row { cursor: pointer; }
+/* The site's white focus ring, drawn inside the row so the chart's edge does not cut it. */
+.v-telemetry button.tm-row:focus-visible { outline-offset: -3px; }
+
+/* The name column: a run, with its steps indented under it and joined to it by a thin line. */
+.v-telemetry .tm-name { position: relative; display: flex; align-items: center; gap: 0.5rem; min-width: 0; padding: 0.25rem 0.75rem; border-right: 1px solid var(--line); font-size: var(--normal); white-space: nowrap; }
+.v-telemetry .tm-name .icon { color: var(--soft); }
+.v-telemetry .tm-plain { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+.v-telemetry .tm-row[data-kind="run"] .tm-plain { font-weight: 700; }
+.v-telemetry .tm-row:not([data-kind="run"]) .tm-name { padding-left: 2.6rem; }
+.v-telemetry .tm-row:not([data-kind="run"]) .tm-name::before { content: ""; position: absolute; left: 1.3rem; top: 0; bottom: 0; border-left: 1px solid var(--line); }
+.v-telemetry .tm-row:not([data-kind="run"]) .tm-name::after { content: ""; position: absolute; left: 1.3rem; top: 50%; width: 0.8rem; border-top: 1px solid var(--line); }
+.v-telemetry .tm-row:not([data-kind="run"]):last-child .tm-name::before { bottom: 50%; }
+
+/* The track: the bar at its start, as long as its time, with the time beside it. */
+.v-telemetry .tm-track { position: relative; min-height: 1.5rem; margin-right: 0.75rem; }
+.v-telemetry .tm-bar { position: absolute; top: 50%; height: 0.875rem; min-width: 3px; transform: translateY(-50%); border: 1.5px solid var(--edge); border-radius: 0.15rem; background: var(--fill); }
+.v-telemetry .tm-time { position: absolute; top: 50%; transform: translateY(-50%); margin: 0 0.3rem; padding: 0 0.2rem; background: var(--room); font-family: var(--mono); font-size: var(--small); font-variant-numeric: tabular-nums; color: var(--soft); white-space: nowrap; }
+.v-telemetry .tm-time.within { background: none; color: var(--room); font-weight: 700; }
+.v-telemetry .tm-row[data-kind="run"] .tm-time.within { color: var(--text); }
+
+/* A run that is still going: a dashed outline that is open on the right, and the state in words. */
+.v-telemetry .is-running .tm-bar { border-style: dashed; border-color: var(--blue); border-right: 0; background: color-mix(in srgb, var(--blue) 14%, transparent); border-radius: 0.15rem 0 0 0.15rem; }
+.v-telemetry .tm-state { display: inline-flex; align-items: center; gap: 0.3rem; margin-left: auto; color: var(--blue); font-size: var(--data); }
+.v-telemetry .tm-state .icon { color: var(--blue); }
+/* A run whose own span was never recorded: a dashed outline as long as the spans that are there, and how many there are. */
+.v-telemetry .is-incomplete .tm-bar { border-style: dashed; border-color: var(--soft); }
+.v-telemetry .is-incomplete .tm-state, .v-telemetry .is-incomplete .tm-state .icon { color: var(--text); }
+
+/* A hovered row lifts. The chosen row's name is filled, and its track is marked. */
+.v-telemetry button.tm-row:not([aria-pressed="true"]):hover .tm-name { background: var(--lift); }
+.v-telemetry button.tm-row:hover { background: color-mix(in srgb, var(--lift) 30%, transparent); }
+.v-telemetry button.tm-row:hover .tm-time { background: none; }
+.v-telemetry .tm-row[aria-pressed="true"] .tm-name { background: var(--text); color: var(--room); }
+.v-telemetry .tm-row[aria-pressed="true"] .tm-name .icon,
+.v-telemetry .tm-row[aria-pressed="true"] .tm-name .code-name { color: var(--room); }
+.v-telemetry .tm-row[aria-pressed="true"] { background: color-mix(in srgb, var(--lift) 55%, transparent); }
+.v-telemetry .tm-row[aria-pressed="true"] .tm-time { background: none; color: var(--text); }
+
+/* The chosen span's own numbers. */
+.v-telemetry .tm-detail { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.35rem 1.5rem; min-height: 3rem; margin-top: 0.75rem; padding: 0.65rem 0.75rem; border-left: 2px solid var(--text); background: var(--deep); }
+.v-telemetry .tm-detail-name { display: flex; align-items: center; gap: 0.5rem; margin: 0; font-weight: 700; }
+.v-telemetry .tm-pairs { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin: 0; }
+.v-telemetry .tm-pairs div { display: flex; align-items: baseline; gap: 0.4rem; }
+.v-telemetry .tm-pairs dt { color: var(--soft); font-size: var(--data); }
+.v-telemetry .tm-pairs dd { margin: 0; font-family: var(--mono); font-size: var(--data); }
+.v-telemetry .tm-pairs .code-name { margin-left: 0.4em; }
+
+.v-telemetry .tm-note { display: flex; gap: 0.45rem; margin: 0.75rem 0 0; max-width: 46rem; color: var(--soft); font-size: var(--normal); }
+.v-telemetry .tm-note .icon { margin-top: 0.15rem; }
+
+/* Grafana's own pictures, once the recording has ended. */
+.v-telemetry .tm-shots { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.v-telemetry .tm-shots-title { margin: 0; font-size: var(--normal); }
+.v-telemetry .tm-shot-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1.25rem; align-items: start; }
+
+/* A middle width: a narrower name column, without the code names (they show in the detail line). */
+@container (max-width: 60rem) {
+  .v-telemetry .tm { --names: 15rem; }
+  .v-telemetry .tm-name .code-name { display: none; }
+  .v-telemetry .tm-axis-name { display: none; }
+}
+
+/* Narrow, a phone: each name sits on its own line above its bar. The axis is still one, for all rows. */
+@container (max-width: 40rem) {
+  .v-telemetry .tm { --names: 0rem; }
+  .v-telemetry .tm-head { display: block; }
+  .v-telemetry .tm-count { padding-bottom: 0; }
+  .v-telemetry .tm-axis-name { display: inline; }
+  .v-telemetry .tab { flex: 1 1 8rem; }
+  .v-telemetry .tm-axis { margin: 0 0.75rem; height: 1.6rem; }
+  .v-telemetry .tm-mark:nth-child(even) { display: none; }
+  .v-telemetry .tm-grid { left: 0.75rem; }
+  .v-telemetry .tm-row { display: block; padding: 0.35rem 0 0.45rem; }
+  .v-telemetry .tm-row + .tm-row { border-top: 1px solid color-mix(in srgb, var(--line) 30%, transparent); }
+  .v-telemetry .tm-name { padding: 0 0.75rem; border-right: 0; }
+  .v-telemetry .tm-row:not([data-kind="run"]) .tm-name { padding-left: 2rem; }
+  .v-telemetry .tm-row:not([data-kind="run"]) .tm-name::before,
+  .v-telemetry .tm-row:not([data-kind="run"]) .tm-name::after { display: none; }
+  .v-telemetry .tm-track { display: block; margin: 0.25rem 0.75rem 0; min-height: 1.25rem; }
+  .v-telemetry .tm-row[aria-pressed="true"] .tm-name { background: none; color: var(--text); }
+  .v-telemetry .tm-row[aria-pressed="true"] .tm-name .icon { color: var(--soft); }
+  .v-telemetry .tm-row[aria-pressed="true"] { box-shadow: 3px 0 0 var(--text) inset; }
+  .v-telemetry .tm-legend-all { margin-left: 0; }
+  .v-telemetry .tm-shot-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* A code name is three quarters of the text beside it, and never under the smallest size the site allows. */
+.v-telemetry .code-name { font-size: max(0.75em, 0.6875rem); }

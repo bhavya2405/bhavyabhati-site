@@ -1,0 +1,349 @@
+/* The view "decision". Every rule here starts with .v-decision so it cannot touch another view.
+
+   A case file, read top to bottom: the verdict, then three stages on one line down the left
+   side (the evidence, the answer, what happened next), then the dashboard's own picture.
+   Hue says the world: the two outside facts are sea with a folded corner, the rule is the
+   system's blue with square corners, the answer is orchid and round.
+
+   CSS ideas used here, in plain words:
+   - A container query. `container-type: inline-size` on the view lets the rules under
+     `@container (max-width: ...)` ask how wide the VIEW is, not the window. So the three
+     pieces of evidence stack when the pop-up is narrow, whatever the screen is.
+   - `::before` and `::after` draw a small extra shape on an element from the stylesheet,
+     with no element in the page: the line down the left side, and the arrows between cards.
+   - `linear-gradient` with hard stops paints stripes. Here it paints the folded corner.
+   - `1cqi` is one hundredth of the view's width. The large names use it, so they get smaller
+     in a narrower pop-up and never break in the middle.
+   - `A:has(+ B)` picks A when the thing right after it is B. It makes the line to a stage
+     that has not been reached yet dashed.
+   - `color-mix(in srgb, X 30%, transparent)` is the color X at 30% strength. */
+
+.v-decision { container-type: inline-size; }
+
+/* The verdict. The record writes it in small letters. The first letter is made large here. */
+.v-decision .case-verdict { margin-bottom: 1.75rem; }
+.v-decision .case-verdict .answer-figure { margin: 0; }
+.v-decision .case-verdict .answer-figure::first-letter,
+.v-decision .case-verdict .answer-words::first-letter { text-transform: uppercase; }
+
+/* ---- A state: a small shape, and a word beside it. ---- */
+.v-decision .state-shape { display: inline-block; flex: none; width: 0.7em; height: 0.7em; }
+.v-decision .state-shape.is-done { border-radius: 50%; background: var(--green); }
+.v-decision .state-shape.is-failed { border-radius: 0.1rem; background: var(--red); }
+.v-decision .state-shape.is-waiting { border-radius: 50%; background: var(--amber); box-shadow: 0 0 0 0.25em color-mix(in srgb, var(--amber) 30%, transparent); }
+.v-decision .state-shape.is-stopped { border-radius: 0.1rem; background: var(--grey); }
+.v-decision .state-shape.is-not-yet { border: 2px solid var(--grey); border-radius: 50%; }
+.v-decision .state-mark { display: inline-flex; align-items: center; gap: 0.5em; font-weight: 700; }
+
+.v-decision .small-label { color: var(--soft); font-size: var(--data); }
+
+/* ---- The chain: three stages on one line down the left side. ---- */
+.v-decision .case-chain { margin: 0; padding: 0; list-style: none; }
+.v-decision .case-stage { position: relative; padding: 0 0 2rem 2.25rem; }
+.v-decision .case-stage:last-child { padding-bottom: 0; }
+/* The line from this stage down to the next one, with an arrow head at its end. */
+.v-decision .case-stage::before {
+  content: "";
+  position: absolute;
+  left: calc(0.55rem - 1px);
+  top: 1.5rem;
+  bottom: 0.1rem;
+  border-left: 2px solid var(--line);
+}
+.v-decision .case-stage::after {
+  content: "";
+  position: absolute;
+  left: calc(0.55rem - 0.3rem);
+  bottom: 0.15rem;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-right: 2px solid var(--line);
+  border-bottom: 2px solid var(--line);
+  transform: rotate(45deg);
+}
+.v-decision .case-stage:last-child::before,
+.v-decision .case-stage:last-child::after { display: none; }
+/* The line to a stage that has not been reached yet is dashed. */
+.v-decision .case-stage:has(+ .case-stage[data-reached="false"])::before { border-left-style: dashed; }
+
+/* The mark of a stage on the line: square for the system, round for the people. */
+.v-decision .case-node {
+  position: absolute;
+  left: 0;
+  top: 0.2rem;
+  width: 1.1rem;
+  height: 1.1rem;
+  border: 2px solid var(--line);
+  border-radius: 0.2rem;
+  background: var(--line);
+}
+.v-decision .case-stage[data-stage="answer"] .case-node { border-color: var(--orchid); border-radius: 50%; background: var(--orchid); }
+.v-decision .case-stage[data-reached="false"] .case-node { border-style: dashed; border-color: var(--grey); background: none; }
+.v-decision .case-name { margin-bottom: 0.75rem; font-size: var(--large); }
+.v-decision .case-stage[data-reached="false"] .case-name { color: var(--soft); }
+
+/* ---- The evidence: three cards in a row, joined by arrows. ----
+   The list is named "exhibits", not "evidence": stop 3 of the tour has its own ".evidence",
+   and its rules reached into this view while the pop-up was open on that stop. */
+.v-decision .exhibits {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.v-decision .exhibit {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1rem 1.1rem 1.1rem;
+  border: 1.5px solid var(--line);
+  border-radius: 0.2rem;
+  background: var(--room);
+}
+/* The arrow from one card to the next: a short line with a head, in the gap between them. */
+.v-decision .exhibit + .exhibit::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: calc(-2.25rem + 0.4rem);
+  width: calc(2.25rem - 0.9rem);
+  border-top: 2px solid var(--text);
+}
+.v-decision .exhibit + .exhibit::after {
+  content: "";
+  position: absolute;
+  top: calc(50% - 0.3rem + 1px);
+  left: calc(-0.5rem - 0.6rem);
+  width: 0.6rem;
+  height: 0.6rem;
+  border-top: 2px solid var(--text);
+  border-right: 2px solid var(--text);
+  transform: rotate(45deg);
+}
+
+/* A fact from the outside world: sea, on the sea ground, with one corner folded like a sheet.
+   The fold is drawn by the background: a small triangle of the panel's color in the corner,
+   then a thin sea line, then the sea ground. */
+.v-decision .exhibit.from-outside {
+  border-color: var(--sea);
+  background: linear-gradient(225deg, var(--pane) 0.78rem, var(--sea) 0.78rem, var(--sea) calc(0.78rem + 1.5px), var(--sea-ground) calc(0.78rem + 1.5px));
+}
+.v-decision .exhibit.from-outside .exhibit-icon { color: var(--sea); }
+.v-decision .exhibit.from-outside .exhibit-number { border-color: var(--sea); color: var(--sea); }
+
+.v-decision .exhibit-head { display: flex; align-items: center; gap: 0.6rem; font-size: var(--large); }
+.v-decision .exhibit-number {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 1.5px solid var(--line);
+  border-radius: 0.2rem;
+  font-family: var(--mono);
+  font-stretch: 100%;
+  font-size: var(--data);
+  font-weight: 700;
+  color: var(--soft);
+}
+.v-decision .exhibit-title { flex: 1; }
+/* Who made this piece of evidence, right under its title. */
+.v-decision .exhibit-by { margin-top: -0.6rem; }
+.v-decision .exhibit-icon { margin-right: 0.9rem; color: var(--line); font-size: var(--large); }
+.v-decision .exhibit.from-system .exhibit-icon { margin-right: 0; }
+
+/* Evidence 1: the names, large, in the middle of the card. The strike is a thin line, so the old name can still be read. */
+.v-decision .changed-names { display: grid; gap: 0.9rem; margin: auto 0; padding: 0; list-style: none; }
+.v-decision .changed-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 0 0.75rem; }
+.v-decision .changed-kind { grid-column: 1 / -1; color: var(--soft); font-size: var(--data); }
+.v-decision .changed-name { font-family: var(--mono); font-size: clamp(1.2rem, 2.4cqi, 1.75rem); line-height: 1.2; overflow-wrap: anywhere; }
+.v-decision ins.changed-name { text-decoration: none; }
+.v-decision del.changed-name { text-decoration-thickness: 1.5px; }
+.v-decision .changed-type { font-family: var(--mono); font-size: var(--small); color: var(--soft); }
+.v-decision .changed-hint { display: flex; gap: 0.5rem; padding-top: 0.75rem; border-top: 1px dashed var(--sea); color: var(--soft); font-size: var(--normal); }
+.v-decision .changed-hint .icon { margin-top: 0.2em; color: var(--sea); }
+
+/* Evidence 2: the request, then the API's answer, large. */
+.v-decision .break-picture { display: grid; gap: 0.35rem; }
+.v-decision .sent-request { font-family: var(--mono); font-size: var(--data); overflow-wrap: anywhere; }
+.v-decision .sent-request { font-size: var(--normal); }
+.v-decision .sent-key { font-weight: 700; }
+.v-decision .sent-key.is-gone { padding: 0.05rem 0.3rem; border: 1px solid var(--red); border-radius: 0.2rem; color: var(--text); font-weight: 700; }
+.v-decision .break-picture .small-label:not(:first-child) { margin-top: 0.4rem; }
+.v-decision .came-back { display: flex; align-items: center; gap: 0.6rem; color: var(--red); }
+.v-decision .came-back .state-shape { font-size: var(--large); }
+/* The word is large. The status number, a code for engineers, is small beside it. */
+.v-decision .came-back-word { font-stretch: 78%; font-weight: 740; font-size: 2.4rem; line-height: 1; }
+.v-decision .came-back-reason { font-size: var(--normal); }
+
+.v-decision .tally { display: grid; gap: 0.3rem; margin: auto 0 0; padding: 0.75rem 0 0; border-top: 1px dashed var(--sea); list-style: none; font-size: var(--normal); }
+.v-decision .tally-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.1rem 0.6rem; }
+.v-decision .tally-label { min-width: 6.25rem; color: var(--soft); }
+.v-decision .tally-shapes { display: flex; gap: 0.3rem; font-size: var(--normal); }
+.v-decision .tally-shapes > span { display: inline-flex; }
+.v-decision .tally-words { font-weight: 700; }
+
+/* Evidence 3: the rule, as "this kind of change" then "what the system does". */
+.v-decision .rule-picture { display: grid; justify-items: start; gap: 0.4rem; }
+.v-decision .rule-if { display: grid; }
+.v-decision .rule-if strong { font-family: var(--mono); font-size: clamp(1.2rem, 2.4cqi, 1.75rem); line-height: 1.2; }
+.v-decision .rule-arrow { color: var(--soft); font-size: var(--large); }
+.v-decision .rule-then { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; color: var(--orchid); }
+.v-decision .rule-then strong { font-stretch: 78%; font-weight: 740; font-size: 1.75rem; line-height: 1.2; }
+.v-decision .rule-person { font-size: 1.5rem; }
+.v-decision .rule-words { margin: auto 0 0; padding-top: 0.75rem; border-top: 1px dashed var(--line); color: var(--soft); font-size: var(--normal); }
+.v-decision .rule-words::before { content: "\201C"; }
+.v-decision .rule-words::after { content: "\201D"; }
+.v-decision .rule-foot { margin-top: -0.6rem; font-family: var(--mono); font-size: var(--small); color: var(--soft); }
+/* The way to "How this part works" (the frame draws the button, panel.css). */
+.v-decision .exhibit .case-lead { align-self: flex-start; margin-top: -0.5rem; }
+
+/* ---- The answer: the people's place, orchid and round. ---- */
+.v-decision .reply {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1.9fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 1rem 1.25rem;
+  padding: 1.1rem 1.25rem;
+  border: 1.5px solid var(--orchid);
+  border-radius: 1.1rem;
+  background: var(--orchid-ground);
+}
+.v-decision .reply.is-waiting { grid-template-columns: auto minmax(0, 1fr); border-style: dashed; }
+.v-decision .reply-person {
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border: 1.5px solid var(--orchid);
+  border-radius: 50%;
+  color: var(--orchid);
+  font-size: 1.6rem;
+}
+.v-decision .reply.is-waiting .reply-person { border-style: dashed; }
+.v-decision .reply-verdict { display: flex; align-items: center; gap: 0.7rem; color: var(--orchid); font-stretch: 78%; font-weight: 740; font-size: 1.9rem; line-height: 1.1; }
+.v-decision .reply-verdict .state-shape { font-size: var(--large); }
+.v-decision .reply-words { margin-top: 0.3rem; color: var(--text); }
+.v-decision .reply-time { margin-top: 0.3rem; font-family: var(--mono); font-size: var(--data); color: var(--soft); }
+/* The command that sent the answer: a few quiet words, then the command in mono. */
+.v-decision .reply-command { margin-top: 0.4rem; }
+.v-decision .reply-command summary { min-height: 1.75rem; cursor: pointer; color: var(--soft); font-size: var(--normal); }
+.v-decision .reply-command code { display: block; font-family: var(--mono); font-size: var(--small); color: var(--soft); overflow-wrap: anywhere; }
+/* The note, as a speech bubble. */
+.v-decision .reply-note { margin: 0; }
+.v-decision .reply-note blockquote { margin: 0; padding: 0.7rem 1rem; border: 1px solid var(--orchid); border-radius: 1.1rem 1.1rem 1.1rem 0.2rem; font-size: var(--large); }
+.v-decision .reply-note blockquote::before { content: "\201C"; }
+.v-decision .reply-note blockquote::after { content: "\201D"; }
+.v-decision .reply-note figcaption { margin-top: 0.35rem; padding-left: 0.2rem; color: var(--soft); font-size: var(--data); }
+
+/* ---- What happened next: back in the system. A step from the old version to the new one. ---- */
+.v-decision .spec-row { display: flex; flex-wrap: wrap; align-items: stretch; gap: 0.75rem 1rem; }
+.v-decision .spec-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.2rem 1rem;
+  padding: 1rem 1.25rem;
+  border: 1.5px solid var(--line);
+  border-radius: 0.2rem;
+  background: var(--room);
+}
+.v-decision .spec-icon { grid-row: span 2; font-size: 2.25rem; color: var(--line); }
+.v-decision .spec-figure { font-stretch: 78%; font-weight: 740; font-size: 2.4rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.v-decision .spec-unit { font-size: var(--large); color: var(--soft); }
+.v-decision .spec-under { display: flex; flex-wrap: wrap; align-items: center; gap: 0.1rem 0.75rem; color: var(--soft); font-size: var(--normal); }
+.v-decision .spec-under .state-mark { color: var(--text); font-size: var(--normal); }
+/* The version that was there before: smaller and quieter. */
+.v-decision .spec-card.is-old { border-style: dashed; background: none; }
+.v-decision .spec-card.is-old .spec-figure { font-size: 1.75rem; color: var(--soft); }
+.v-decision .spec-card.is-old .spec-unit { font-size: var(--normal); }
+.v-decision .spec-card.is-old .spec-icon { font-size: 1.75rem; }
+/* The version that is live now. */
+.v-decision .spec-card.is-new { flex: 1; border-width: 2px; border-left: 0.4rem solid var(--green); }
+.v-decision .spec-card.is-kept { border-width: 2px; }
+.v-decision .spec-card.is-kept .spec-under { color: var(--text); }
+/* An empty place: nothing is there. */
+.v-decision .spec-card.is-empty { flex: 1; grid-template-columns: minmax(0, 1fr); align-content: center; border: 1.5px dashed var(--grey); background: none; }
+.v-decision .spec-state { font-size: var(--large); }
+.v-decision .spec-row.is-not-yet .spec-state { color: var(--soft); }
+/* The step between the two: a line with an arrow head. A step that was not taken is a grey dashed line with no head. */
+.v-decision .spec-step { position: relative; flex: none; align-self: center; width: 2.5rem; border-top: 2px solid var(--text); }
+.v-decision .spec-step::after {
+  content: "";
+  position: absolute;
+  right: 1px;
+  top: calc(-0.3rem - 1px);
+  width: 0.6rem;
+  height: 0.6rem;
+  border-top: 2px solid var(--text);
+  border-right: 2px solid var(--text);
+  transform: rotate(45deg);
+}
+.v-decision .spec-step.is-not-taken { border-top: 2px dashed var(--grey); }
+.v-decision .spec-step.is-not-taken::after { display: none; }
+
+/* ---- A narrow view (a phone): the evidence stacks, and its arrows point down. ---- */
+@container (max-width: 60rem) {
+  .v-decision .case-stage { padding-left: 1.75rem; }
+  .v-decision .exhibits { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
+  .v-decision .changed-name, .v-decision .rule-if strong { font-size: clamp(1.3rem, 7.5cqi, 1.75rem); }
+  .v-decision .exhibit + .exhibit::before { top: calc(-2rem + 0.3rem); left: 50%; width: 0; height: calc(2rem - 0.7rem); border-top: 0; border-left: 2px solid var(--text); }
+  .v-decision .exhibit + .exhibit::after { top: calc(-0.4rem - 0.65rem); left: calc(50% - 0.3rem + 1px); transform: rotate(135deg); }
+  .v-decision .reply { grid-template-columns: auto minmax(0, 1fr); gap: 0.9rem; padding: 1rem; }
+  .v-decision .reply-note { grid-column: 1 / -1; }
+  .v-decision .reply-person { width: 2.75rem; height: 2.75rem; font-size: 1.3rem; }
+  .v-decision .reply-verdict { gap: 0.5rem; font-size: 1.35rem; }
+  .v-decision .reply-verdict .state-shape { font-size: var(--normal); }
+  .v-decision .spec-row { flex-direction: column; gap: 0.6rem; }
+  .v-decision .spec-step { width: 0; height: 1.75rem; border-top: 0; border-left: 2px solid var(--text); }
+  .v-decision .spec-step::after { top: auto; right: auto; bottom: 1px; left: calc(-0.3rem - 1px); transform: rotate(135deg); }
+  .v-decision .spec-step.is-not-taken { border-top: 0; border-left: 2px dashed var(--grey); }
+}
+
+/* ---------- More kinds of case (task 004) ---------- */
+
+/* A tab says its decision and, smaller, how it stands: waiting, approved, rejected, not asked. */
+.v-decision .case-tab-word { margin-left: 0.6em; font-family: var(--mono); font-size: var(--small); font-weight: 400; opacity: 0.85; }
+
+/* Evidence 1. A change that is not a removed or an added name: plain text. */
+.v-decision .changed-name.line-other { color: var(--text); }
+/* A page with no changed field: the diagnosis in its own words, large. */
+.v-decision .changed-nothing { display: grid; gap: 0.2rem; margin: auto 0; }
+.v-decision .changed-nothing strong { font-family: var(--mono); font-size: clamp(1.2rem, 2.4cqi, 1.75rem); line-height: 1.2; }
+/* A lesson a person taught, used for this diagnosis: the people's hue, on the sea card. */
+.v-decision .changed-hint.is-lesson { margin: 0 -0.5rem -0.4rem; padding: 0.55rem 0.6rem; border: 1px solid var(--orchid); border-radius: 0.8rem; background: var(--orchid-ground); color: var(--text); }
+.v-decision .changed-hint.is-lesson .icon { color: var(--orchid); }
+.v-decision .changed-hint.is-lesson strong { color: var(--orchid); }
+
+/* Evidence 2. Nothing breaks: green is the light for "accepted", with its round shape and the word. */
+.v-decision .break-picture.is-nothing { margin: auto 0; }
+.v-decision .came-back.is-fine { color: var(--green); }
+.v-decision .came-back.is-fine .came-back-word { font-stretch: 78%; font-weight: 740; font-size: 2.4rem; line-height: 1; }
+
+/* Evidence 3. A security event as the reason: its kind and its detail, in mono, under the words. */
+.v-decision .rule-if.is-security strong { font-family: inherit; font-stretch: 78%; font-weight: 740; }
+.v-decision .rule-event { margin-top: 0.3rem; font-family: var(--mono); font-size: var(--small); color: var(--soft); overflow-wrap: anywhere; }
+.v-decision .rule-event code { padding: 0.05rem 0.3rem; border: 1px solid var(--red); border-radius: 0.2rem; color: var(--text); }
+/* The system acts on its own: the system's own color, not the people's. */
+.v-decision .rule-then.by-system { color: var(--text); }
+.v-decision .rule-then.by-system .rule-person { color: var(--line); }
+
+/* The answer: nobody was asked. The person's seat is there, empty: a dashed outline and no ground. */
+.v-decision .reply.is-nobody { grid-template-columns: auto minmax(0, 1fr); border: 1.5px dashed color-mix(in srgb, var(--orchid) 60%, transparent); background: none; }
+.v-decision .reply.is-nobody .reply-person { border-style: dashed; opacity: 0.6; }
+.v-decision .reply.is-nobody .reply-verdict { color: var(--text); }
+.v-decision .reply.is-nobody .reply-words { color: var(--soft); }
+/* The lesson an answer saved: one line across the bottom of the answer. */
+.v-decision .reply-lesson { grid-column: 1 / -1; display: flex; gap: 0.6rem; padding-top: 0.8rem; border-top: 1px dashed var(--orchid); }
+.v-decision .reply-lesson .icon { margin-top: 0.2em; color: var(--orchid); }
+.v-decision .reply-lesson strong { color: var(--orchid); }
+
+/* What the recording says about itself, small, under what happened. */
+.v-decision .case-aside { display: flex; gap: 0.6rem; max-width: 52rem; margin-top: 0.9rem; color: var(--soft); font-size: var(--normal); }
+.v-decision .case-aside .icon { margin-top: 0.2em; }
+.v-decision .case-aside strong { color: var(--text); }
+.v-decision .case-aside-words::first-letter { text-transform: uppercase; }
+.v-decision .case-aside-words { display: inline-block; }

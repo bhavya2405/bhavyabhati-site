@@ -1,0 +1,131 @@
+/* The recorded detail of one row of the catch table (assets/scripts/catch-detail.js).
+   Every rule here starts with .catch-detail, so it cannot touch anything else. The script adds
+   this file to the page itself. The small marks (.light, .tag, .well, .disclosure) are the page
+   kit's, from pages.css.
+
+   The detail reads from the top: the result as one large word with its light, how the row ended
+   against how it had to end, what was broken, what the system did as a short path of steps, and
+   the card that was sent, drawn as a card.
+
+   The text rules of task 011 hold here (docs/DESIGN.md): the table's own words and names are in
+   the mono face, every plain word in the text face, and a line is at most about 70 characters wide.
+
+   CSS ideas used here, in plain words:
+   - `ch` is the width of one character. `max-width: 54ch` keeps a line of text readable.
+   - color-mix(in srgb, X 40%, transparent) is the color X at 40% strength. It makes a fainter
+     step of a named color, so no color is typed in here.
+   - var(--bar, var(--line)) reads the card's own color, which the script hands over as --bar,
+     and falls back to the line color when the record kept none.
+   - ::before draws a small shape in front of an element. The lights are made this way. */
+
+/* ---- The light of a result: also used outside the detail, by the pages that list the rows. ---- */
+
+/* A shape, a color and the table's own word. Green went right, red went wrong.
+   Filled is a failure made on purpose, hollow is a normal case. */
+.catch-detail-light { display: inline-flex; align-items: center; gap: 0.5rem; font-family: var(--mono); font-size: var(--small); line-height: 1.35; color: var(--soft); white-space: nowrap; }
+.catch-detail-light::before, .catch-detail-mark {
+  content: "";
+  flex: none;
+  box-sizing: border-box;
+  width: 0.7rem;
+  height: 0.7rem;
+  border: 2px solid var(--grey);
+  border-radius: 50%;
+}
+.catch-detail-light[data-result="caught"]::before, .catch-detail-verdict[data-result="caught"] .catch-detail-mark { border-color: var(--green); background: var(--green); }
+.catch-detail-light[data-result="ok"]::before, .catch-detail-verdict[data-result="ok"] .catch-detail-mark { border-color: var(--green); }
+.catch-detail-light[data-result="missed"]::before, .catch-detail-verdict[data-result="missed"] .catch-detail-mark { border-color: var(--red); border-radius: 0.1rem; background: var(--red); }
+.catch-detail-light[data-result="false-alarm"]::before, .catch-detail-verdict[data-result="false-alarm"] .catch-detail-mark { border-color: var(--red); border-radius: 0.1rem; }
+
+/* ---- The detail ---- */
+
+.catch-detail { display: grid; gap: 1.5rem; }
+
+/* The result: one large word with its light, one sentence, and the facts of the ending in a ruled row. */
+.catch-detail-verdict { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0.75rem 1.5rem; }
+.catch-detail-result { display: flex; align-items: center; gap: 0.75rem; font-stretch: 78%; font-weight: 740; font-size: clamp(2.5rem, 7vw, 3.75rem); line-height: 1; }
+.catch-detail-result > span:last-child::first-letter { text-transform: uppercase; }
+.catch-detail-result .catch-detail-mark { width: 1.6rem; height: 1.6rem; border-width: 4px; }
+.catch-detail-words { max-width: 26rem; color: var(--soft); }
+.catch-detail-ends { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto auto; margin: 0; border: 1px solid var(--line); background: var(--room); }
+.catch-detail-fact { padding: 0.55rem 0.9rem 0.65rem; border-left: 1px solid color-mix(in srgb, var(--line) 50%, transparent); }
+.catch-detail-fact:first-child { border-left: 0; }
+.catch-detail-fact dt { font-family: var(--mono); font-size: var(--small); letter-spacing: 0.06em; text-transform: uppercase; color: var(--soft); }
+.catch-detail-fact dd { margin: 0.15rem 0 0; font-family: var(--mono); font-size: var(--data); line-height: 1.4; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+/* An ending said in plain words is in the text face. The table's own words stay in mono beside it. */
+.catch-detail-plain { font-family: var(--sans); font-size: var(--normal); overflow-wrap: normal; }
+
+/* A block of the detail: a small label in capitals, then what it holds. */
+.catch-detail-block { display: grid; gap: 0.6rem; }
+.catch-detail-label { display: flex; align-items: center; gap: 0.5rem; font-family: var(--mono); font-stretch: 100%; font-size: var(--small); font-weight: 400; letter-spacing: 0.06em; line-height: 1.4; text-transform: uppercase; color: var(--soft); }
+.catch-detail-code { font-family: var(--mono); font-size: var(--small); font-weight: 400; color: var(--soft); }
+.catch-detail-quiet { color: var(--soft); }
+/* The table's own words for an ending, small beside the plain words. Also used in the tables that list the rows. */
+.catch-detail-end-code { display: inline-block; margin-left: 0.5em; font-size: var(--small); }
+
+/* What was broken: the table's own words in mono, then what its code names mean. */
+.catch-detail-cause { max-width: calc(70ch + 2rem); padding: 0.6rem 0.9rem; border-left: 3px solid var(--text); background: var(--deep); font-family: var(--mono); font-size: var(--data); line-height: 1.5; overflow-wrap: anywhere; }
+.catch-detail-glossary { display: grid; gap: 0.25rem; margin: 0; padding: 0; list-style: none; color: var(--soft); font-size: var(--normal); }
+.catch-detail-glossary li { max-width: 54ch; }
+.catch-detail-glossary code { margin-right: 0.35rem; color: var(--text); font-size: var(--data); }
+
+/* What the system did: a short path. Each thing hangs on one thin line, with a small tick. */
+.catch-detail-did { display: grid; gap: 0.9rem; margin: 0; padding: 0 0 0 1.1rem; border-left: 1.5px solid color-mix(in srgb, var(--line) 50%, transparent); list-style: none; }
+.catch-detail-thing { position: relative; display: grid; gap: 0.2rem; }
+.catch-detail-thing::before { content: ""; position: absolute; left: -1.1rem; top: 0.7rem; width: 0.7rem; border-top: 1.5px solid color-mix(in srgb, var(--line) 50%, transparent); }
+.catch-detail-thing-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.1rem 0.9rem; }
+.catch-detail-thing-head strong { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.5rem; }
+.catch-detail-thing-head .light { color: var(--text); white-space: normal; }
+.catch-detail-thing-words { max-width: 54ch; color: var(--soft); font-size: var(--normal); }
+
+/* A run: its model and its numbers, then its steps as a strip of small boxes. */
+.catch-detail-run { display: grid; gap: 0.45rem; margin-top: 0.25rem; }
+.catch-detail-run-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.75rem; font-family: var(--mono); font-size: var(--small); color: var(--soft); }
+.catch-detail-run-facts .tag { white-space: normal; }
+.catch-detail-steps { display: flex; flex-wrap: wrap; gap: 0.3rem; margin: 0; padding: 0; list-style: none; }
+.catch-detail-step { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.15rem 0.5rem; border: 1px solid color-mix(in srgb, var(--line) 60%, transparent); background: var(--room); font-family: var(--mono); font-size: var(--small); line-height: 1.5; }
+/* A step that went wrong has the red square of "failed" and its outcome's word. A reminder or a
+   retry has the amber dot: the run was sent back and went on. */
+.catch-detail-step[data-outcome="bad"] { border-color: var(--red); }
+.catch-detail-step[data-outcome="bad"]::before { content: ""; width: 0.5rem; height: 0.5rem; border-radius: 0.1rem; background: var(--red); }
+.catch-detail-step[data-outcome="nudge"] { border-color: var(--amber); }
+.catch-detail-step[data-outcome="nudge"]::before { content: ""; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--amber); }
+.catch-detail-step-outcome { color: var(--red); }
+
+/* What the team was sent. The cards belong to the people, so the label's bell is orchid. */
+.catch-detail-alerts .catch-detail-label .icon { color: var(--orchid); }
+/* How many cards, against how many it had to send: a result in plain words, so in the text face. */
+.catch-detail-count { margin-left: 0.4rem; padding-left: 0.9rem; border-left: 1px solid color-mix(in srgb, var(--line) 50%, transparent); font-family: var(--sans); font-size: var(--normal); letter-spacing: 0; text-transform: none; color: var(--text); }
+/* The card, drawn the way the alert view of the tour draws one. Its bar is the card's own color. */
+.catch-detail-card { max-width: calc(54ch + 2.4rem); padding: 0.85rem 1.1rem 0.8rem 1rem; border: 1px solid color-mix(in srgb, var(--line) 70%, transparent); border-left: 0.3rem solid var(--bar, var(--line)); border-radius: 0.3rem; background: var(--raised); }
+.catch-detail-card-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.2rem 0.75rem; font-size: var(--data); }
+.catch-detail-card-author { font-family: var(--mono); font-weight: 600; }
+.catch-detail-card-color { display: inline-flex; align-items: center; gap: 0.4rem; color: var(--soft); font-size: var(--small); }
+.catch-detail-card-swatch { width: 0.6rem; height: 0.6rem; border-radius: 0.1rem; background: var(--bar, var(--line)); }
+.catch-detail-card-title { margin-top: 0.45rem; font-size: 1.4rem; }
+.catch-detail-card-text { margin-top: 0.4rem; }
+.catch-detail-card-fields { display: grid; gap: 0.6rem; margin: 0.9rem 0 0; }
+.catch-detail-card-fields dt { font-size: var(--normal); font-weight: 700; }
+.catch-detail-card-fields dd { margin: 0.1rem 0 0; color: var(--soft); font-size: var(--normal); overflow-wrap: break-word; }
+/* A command in a card's text: in the mono face. It is a name from the records, so it may break anywhere. */
+.catch-detail-command { font-family: var(--mono); font-size: var(--data); overflow-wrap: anywhere; }
+.catch-detail-card-foot { margin-top: 0.9rem; padding-top: 0.6rem; border-top: 1px solid color-mix(in srgb, var(--line) 35%, transparent); color: var(--soft); font-family: var(--mono); font-size: var(--small); }
+.catch-detail-card-only { font-size: var(--normal); }
+
+/* What was not kept: a dashed outline, the mark of a stated limit. */
+.catch-detail-missing { padding: 0.65rem 0.9rem 0.75rem; border: 1.5px dashed var(--line); border-radius: 0.2rem; }
+.catch-detail-missing ul { display: grid; gap: 0.15rem; margin: 0; padding-left: 1.1rem; color: var(--soft); font-size: var(--normal); }
+.catch-detail-missing li { max-width: 54ch; }
+
+/* The raw record, behind a click. Its file's name stands above it. */
+.catch-detail-raw summary > .icon { color: var(--soft); }
+.catch-detail-raw .catch-detail-code { overflow-wrap: anywhere; }
+
+/* ---- On a phone ---- */
+
+@media (max-width: 46rem) {
+  .catch-detail-verdict { grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
+  .catch-detail-ends { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .catch-detail-fact:nth-child(odd) { border-left: 0; }
+  .catch-detail-fact:nth-child(n + 3) { border-top: 1px solid color-mix(in srgb, var(--line) 50%, transparent); }
+}

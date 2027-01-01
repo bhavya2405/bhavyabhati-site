@@ -1,0 +1,193 @@
+/* The view "cost". Every rule here starts with .v-cost so it cannot touch another view.
+
+   The look is a ledger: ruled lines, amounts in one column on the right, a double rule over
+   the total. Then a row of dials for the limits.
+
+   CSS ideas used here, in plain words:
+   - display: grid puts the children of a box into columns. grid-template-columns names the
+     width of each column. "1fr" means a share of what is left.
+   - flex-grow (set by the script) says how much of the free width a piece takes. Pieces with
+     flex-grow 1 and 3 share a row as one quarter and three quarters.
+   - A container query (@container) is like a media query, but it asks how wide one box is,
+     not how wide the screen is. Here a cost under a piece of the bar hides when the piece is
+     too narrow to hold it. */
+
+.v-cost .cost { display: grid; gap: 2rem; }
+.v-cost .cost > * { min-width: 0; }
+
+/* A small heading over each piece. */
+.v-cost .cost-label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.75rem;
+  font-size: var(--normal);
+  font-weight: 700;
+  font-stretch: 100%;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--soft);
+}
+
+/* --- 1. The answer. */
+.v-cost .cost-answer { align-items: center; gap: 0.75rem 1.5rem; margin-bottom: 0; }
+.v-cost .cost-words { display: flex; align-items: center; gap: 0.8rem; }
+.v-cost .cost-answer .answer-words { margin: 0; }
+.v-cost .cent { margin: 0; font-size: var(--large); font-weight: 700; }
+.v-cost .cost-models { display: inline-flex; align-items: center; gap: 0.35rem; min-height: 2.25rem; color: var(--text); font-size: var(--normal); }
+.v-cost .cost-models .icon { width: 0.9rem; height: 0.9rem; }
+.v-cost .cent-coin { width: 3.25rem; height: 3.25rem; flex: none; }
+.v-cost .cent-edge { fill: none; stroke: var(--text); stroke-width: 1.5; }
+.v-cost .cent-slice { fill: none; stroke: var(--text); stroke-width: 18; }
+
+/* "scripted": a small tag with a dashed outline. It stands wherever a scripted model's zero shows,
+   so the zero is not read as a real price. */
+.v-cost .cost-scripted { display: inline-block; padding: 0 0.4rem; border: 1px dashed var(--soft); border-radius: 0.2rem; color: var(--soft); font-family: var(--mono); font-size: var(--small); font-weight: 400; line-height: 1.5; letter-spacing: 0; text-transform: none; white-space: nowrap; }
+.v-cost .cost-scripted-words { margin: 0.3rem 0 0; max-width: 34rem; color: var(--soft); font-size: var(--normal); }
+.v-cost .cost-scripted-words .cost-scripted { margin-right: 0.5rem; }
+
+/* --- 2. Where it went: one bar, cut into the model calls. */
+.v-cost .split-bar { display: flex; gap: 0.75rem; }
+.v-cost .split-run { flex: 1 1 0; min-width: 0; container-type: inline-size; }
+.v-cost .split-calls { display: flex; gap: 3px; }
+/* minmax(0, 1fr): the one column is as wide as its piece, however long the words under it are. */
+.v-cost .split-call { flex: 1 1 0; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); container-type: inline-size; }
+.v-cost .split-flag { height: 1.25rem; justify-self: center; font-size: var(--small); font-weight: 700; white-space: nowrap; }
+.v-cost .split-piece {
+  display: grid;
+  place-items: center;
+  height: 3.5rem;
+  border: 1.5px solid var(--line);
+  background: rgb(107 132 210 / 0.28);
+  font-family: var(--mono);
+  font-size: var(--normal);
+}
+.v-cost .split-call.most .split-piece { border-color: var(--text); background: var(--text); color: var(--room); }
+.v-cost .split-cost { margin-top: 0.3rem; justify-self: center; font-family: var(--mono); font-size: var(--small); white-space: nowrap; color: var(--soft); }
+.v-cost .split-call.most .split-cost { color: var(--text); font-weight: 700; }
+@container (max-width: 3.75rem) {
+  .v-cost .split-cost { visibility: hidden; }
+}
+/* Under each run's pieces: a bracket that gathers them, then the run's name and its sum. */
+.v-cost .split-brace { display: block; height: 0.45rem; margin-top: 0.35rem; border: 1px solid var(--line); border-top: 0; }
+.v-cost .split-bracket { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 0.75rem; margin: 0.3rem 0 0; font-size: var(--normal); }
+/* A run too narrow for its name keeps its bracket. Its name and sum are in the ledger below. */
+@container (max-width: 9rem) {
+  .v-cost .split-bracket { display: none; }
+}
+/* A narrow run keeps its plain name and its sum. Its code name is in the ledger below. */
+@container (max-width: 15rem) {
+  .v-cost .split-bracket .code-name { display: none; }
+}
+.v-cost .split-sum { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.v-cost .split-most { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 1.5rem; margin: 0.75rem 0 0; color: var(--soft); font-size: var(--normal); }
+.v-cost .split-most .cost-scripted { margin-right: 0.5rem; }
+.v-cost .split-most b { display: inline-grid; place-items: center; min-width: 1.4rem; height: 1.4rem; margin-right: 0.15rem; background: var(--text); color: var(--room); font-family: var(--mono); }
+
+/* --- 3. The ledger. Four columns: the number, the name, the token bars, the cost. */
+.v-cost .ledger-book { border: 1.5px solid var(--line); background: var(--deep); }
+.v-cost .ledger-row {
+  display: grid;
+  grid-template-columns: 1.6rem minmax(0, 17rem) minmax(0, 1fr) 9rem;
+  align-items: center;
+  gap: 0 1rem;
+  padding: 0.55rem 0.9rem;
+  border-top: 1px solid rgb(107 132 210 / 0.35);
+}
+.v-cost .ledger-row > .ledger-name:first-child { grid-column: 1 / 3; }
+.v-cost .ledger-n { display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border: 1px solid var(--line); font-family: var(--mono); font-size: var(--data); }
+.v-cost .ledger-n.most { border-color: var(--text); background: var(--text); color: var(--room); }
+.v-cost .ledger-cost { justify-self: end; display: inline-flex; align-items: baseline; gap: 0.5rem; font-family: var(--mono); font-size: var(--normal); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.v-cost .ledger-head { border-top: 0; border-bottom: 3px double var(--line); font-size: var(--small); letter-spacing: 0.04em; text-transform: uppercase; color: var(--soft); }
+.v-cost .ledger-head .ledger-cost { font-family: var(--sans); font-size: inherit; }
+
+/* A run's line is a button: a press folds or opens the run's calls. It says how many calls it holds. */
+.v-cost .ledger-run { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 1rem; width: 100%; min-height: 2.75rem; padding: 0.7rem 0.9rem 0.45rem; border: 0; border-top: 1px solid var(--line); background: none; color: var(--text); font: inherit; font-weight: 700; text-align: left; cursor: pointer; }
+.v-cost .ledger-run:hover { background: color-mix(in srgb, var(--lift) 45%, transparent); }
+.v-cost .ledger-head + .ledger-run { border-top: 0; }
+.v-cost .ledger-fold { display: inline-flex; align-items: center; gap: 0.35rem; margin-left: auto; color: var(--soft); font-size: var(--data); font-weight: 400; }
+.v-cost .ledger-calls[hidden] { display: none; }
+.v-cost .ledger-model { font-family: var(--mono); font-size: var(--small); font-weight: 400; color: var(--soft); }
+.v-cost .ledger-going { display: inline-flex; align-items: center; gap: 0.35rem; font-size: var(--normal); color: var(--blue); }
+
+/* The two token bars of a call, on one shared scale. In is the system's line color, out is bright. */
+.v-cost .ledger-tokens { display: grid; gap: 0.3rem; }
+.v-cost .tok { display: flex; align-items: center; gap: 0.5rem; font-family: var(--mono); font-size: var(--small); }
+.v-cost .tok-word { width: 1.75rem; flex: none; color: var(--soft); }
+/* The bar takes its share of the row's width, less the room the word and the number need. */
+.v-cost .tok-bar { width: calc((100% - 6.5rem) * var(--share)); min-width: 2px; height: 0.8rem; flex: none; }
+.v-cost .tok-in .tok-bar { background: var(--line); }
+.v-cost .tok-out .tok-bar { background: var(--text); }
+.v-cost .tok-count { font-variant-numeric: tabular-nums; }
+
+.v-cost .ledger-sub { color: var(--soft); font-size: var(--normal); }
+.v-cost .ledger-sub .ledger-tokens, .v-cost .ledger-total .ledger-tokens { display: block; padding-left: 2.25rem; font-family: var(--mono); font-size: var(--small); }
+.v-cost .ledger-sub .ledger-cost { color: var(--text); }
+.v-cost .ledger-total { border-top: 3px double var(--text); background: var(--raised); font-weight: 700; }
+.v-cost .ledger-total .ledger-cost { font-size: var(--normal); }
+
+.v-cost .ledger-notes { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; margin: 0.6rem 0 0; color: var(--soft); font-size: var(--normal); }
+.v-cost .ledger-notes span, .v-cost .ledger-notes a { display: inline-flex; align-items: center; gap: 0.4rem; }
+/* The way to the page that compares models: a link, so it is the text's color with a line under it. */
+.v-cost .ledger-notes a { color: var(--text); }
+
+/* --- 4. The limits: a row of dials for each run. */
+.v-cost .limits-verdict { display: flex; align-items: center; gap: 0.4rem; margin: -0.4rem 0 0.75rem; color: var(--soft); font-size: var(--normal); }
+.v-cost .limits-verdict.stopped { margin-top: 0; color: var(--red); font-size: var(--normal); font-weight: 700; }
+.v-cost .limits-run { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); align-items: start; gap: 0.5rem 1rem; padding: 0.9rem 0; border-top: 1px solid rgb(107 132 210 / 0.35); }
+.v-cost .limits-name { display: grid; gap: 0.2rem; margin: 0; font-weight: 700; }
+.v-cost .limits-name .code-name { display: block; margin: 0; }
+.v-cost .limits-name .cost-scripted { justify-self: start; }
+/* More than two runs: tabs choose whose dials show. A tab has the run's place and, small, its model. */
+.v-cost .limits .tabs { margin-bottom: 0.25rem; }
+.v-cost .limits .tab { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0.1rem; padding-block: 0.35rem; text-align: left; line-height: 1.2; }
+.v-cost .limits-tab-name { font-weight: 700; }
+.v-cost .limits-tab-model { font-family: var(--mono); font-size: var(--small); font-weight: 400; opacity: 0.85; }
+.v-cost .limits-going { font-size: var(--normal); font-weight: 400; color: var(--blue); }
+.v-cost .gauges { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 1rem 0.5rem; margin: 0; padding: 0; list-style: none; }
+.v-cost .gauge { display: grid; align-content: start; justify-items: center; text-align: center; }
+.v-cost .gauge-dial { width: min(100%, 5.5rem); overflow: visible; }
+.v-cost .gauge-track { fill: none; stroke: var(--line); stroke-opacity: 0.5; stroke-width: 7; }
+.v-cost .gauge-used { fill: none; stroke: var(--text); stroke-width: 7; }
+.v-cost .gauge-mark { stroke: var(--soft); stroke-width: 1.25; }
+.v-cost .gauge-needle { stroke: var(--text); stroke-width: 2.5; stroke-linecap: round; }
+.v-cost .gauge-hub { fill: var(--text); }
+.v-cost .gauge-value { margin-top: 0.3rem; font-family: var(--mono); font-size: var(--data); font-variant-numeric: tabular-nums; }
+.v-cost .gauge-max { font-family: var(--mono); font-size: var(--small); color: var(--soft); }
+.v-cost .gauge-name { margin-top: 0.2rem; font-size: var(--data); line-height: 1.2; }
+/* A limit that stopped the run: red, with a mark and a word. */
+.v-cost .gauge.stopped .gauge-track, .v-cost .gauge.stopped .gauge-used { stroke: var(--red); stroke-opacity: 1; }
+.v-cost .gauge.stopped .gauge-needle { stroke: var(--red); }
+.v-cost .gauge.stopped .gauge-hub { fill: var(--red); }
+.v-cost .gauge.stopped .gauge-value { color: var(--red); font-weight: 700; }
+.v-cost .gauge-stop { display: inline-flex; align-items: center; gap: 0.25rem; margin-top: 0.2rem; font-size: var(--small); font-weight: 700; line-height: 1.2; color: var(--red); }
+
+/* --- On a phone everything stacks. */
+@media (max-width: 720px) {
+  .v-cost .cost { gap: 1.75rem; }
+  .v-cost .split-bar { gap: 0.4rem; }
+  .v-cost .split-calls { gap: 2px; }
+  .v-cost .split-bracket { font-size: var(--data); }
+  .v-cost .split-bracket .code-name { display: none; }
+
+  /* A ledger row: the number, the name and the cost on one line, the bars under them. */
+  .v-cost .ledger-row { grid-template-columns: 1.6rem minmax(0, 1fr) auto; gap: 0.4rem 0.6rem; padding: 0.6rem 0.7rem; }
+  .v-cost .ledger-row .ledger-tokens { grid-column: 1 / -1; grid-row: 2; }
+  .v-cost .ledger-head .ledger-tokens { display: none; }
+  .v-cost .ledger-sub .ledger-tokens, .v-cost .ledger-total .ledger-tokens { padding-left: 0; }
+  .v-cost .ledger-run { padding: 0.7rem 0.7rem 0.45rem; }
+  .v-cost .tok-bar { width: calc((100% - 6rem) * var(--share)); }
+
+  .v-cost .limits-run { grid-template-columns: minmax(0, 1fr); }
+  .v-cost .limits .tab { flex: 1 1 9rem; }
+  .v-cost .ledger-cost { flex-direction: column; align-items: flex-end; gap: 0.1rem; }
+  .v-cost .limits-name { display: flex; align-items: baseline; gap: 0.6rem; }
+  .v-cost .limits-name .code-name { display: inline; }
+  .v-cost .limits-name > span { display: flex; align-items: baseline; gap: 0.6rem; }
+  .v-cost .gauges { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.1rem 0.25rem; }
+  .v-cost .gauge-name { font-size: var(--small); }
+}
+
+/* A code name is three quarters of the text beside it, and never under the smallest size the site allows. */
+.v-cost .code-name { font-size: max(0.75em, 0.6875rem); }

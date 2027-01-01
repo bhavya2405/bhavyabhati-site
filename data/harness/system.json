@@ -1,0 +1,795 @@
+{
+  "about": "Every part of the harness, written by hand from the docs and the code: what each part does, what it talks to, how it is started and where it keeps its data. The last section says where it all runs.",
+  "parts": [
+    {
+      "id": "agent",
+      "name": "The agent",
+      "group": "agent",
+      "what_it_does": "A LangGraph graph in which the model chooses its own tool calls to read one API docs page and write an OpenAPI spec for it. Code guards the run: only an accepted submit_spec ends it as done, a text reply gets a reminder, and limits on steps, tokens, cost, time, tool errors, rejections and fetches stop it.",
+      "talks_to": [
+        "model",
+        "fetch-page",
+        "validate-spec",
+        "submit-spec",
+        "run-log",
+        "otel-collector",
+        "langsmith",
+        "discord-cards"
+      ],
+      "started_by": "uv run python scripts/run_agent.py --break-mode normal, or by the heal loop, which makes two agent runs on a changed page",
+      "address": "none: a short Python process that ends when the run ends",
+      "keeps_data_in": "data/harness.db (one row per run and one per step) and runs/ (each run's spec and report)",
+      "in_production": "It would need a job runner instead of a terminal, network rules around the whole process, and keys loaded from a secrets manager.",
+      "source": {
+        "file": "docs/guide/03-the-agent.md",
+        "heading": "The four nodes"
+      }
+    },
+    {
+      "id": "model",
+      "name": "The model",
+      "group": "agent",
+      "what_it_does": "The model chooses the agent's tool calls and writes the spec. The setting LLM_MODEL picks it as provider:model, for example anthropic:claude-haiku-5-5, a local model served by Ollama, or a scripted fake model.",
+      "talks_to": [
+        "agent",
+        "fake-models"
+      ],
+      "started_by": "not started on its own: the agent makes it from LLM_MODEL at the start of each run, and a loop on Temporal carries the model name it was started with",
+      "address": "the model provider's hosted API for a paid model, or port 11434 on the laptop for a local model served by Ollama",
+      "keeps_data_in": "nothing: its tokens and cost are counted in code and written to data/harness.db by the agent",
+      "in_production": "It would need a provider account with spending limits, and a price for every model in harness/pricing.py, because a model with no price cannot run.",
+      "source": {
+        "file": "docs/guide/01-how-it-fits.md",
+        "heading": "The model"
+      }
+    },
+    {
+      "id": "fetch-page",
+      "name": "Tool: fetch_page",
+      "group": "agent",
+      "what_it_does": "It opens the run's own page in a fresh headless browser and gives the model the text of one section, wrapped in page tags as untrusted data. It takes no address from the model, tries a failed load up to 3 times inside one call, and at most 3 fetches run in one run.",
+      "talks_to": [
+        "browser",
+        "website-allowlist",
+        "fake-docs-site",
+        "run-log"
+      ],
+      "started_by": "not started on its own: the agent's tools node runs it when the model calls it. To try it alone, with the docs server running: uv run python scripts/try_fetch.py http://127.0.0.1:8100/docs/normal/customers/create \"#create-customer\"",
+      "address": "none: it reads the page address from the run's settings",
+      "keeps_data_in": "data/harness.db (one step per call, with the fingerprint of the section)",
+      "in_production": "It would need a sandboxed browser with its own network rules, because the allowlist does not stop DNS lookups.",
+      "source": {
+        "file": "docs/guide/03-the-agent.md",
+        "heading": "The three tools"
+      }
+    },
+    {
+      "id": "validate-spec",
+      "name": "Tool: validate_spec",
+      "group": "agent",
+      "what_it_does": "It runs the OpenAPI validator on a draft and returns valid yes or no, with the errors and the warnings. It only reports, so a clean validation does not end the run.",
+      "talks_to": [
+        "run-log"
+      ],
+      "started_by": "not started on its own: the agent's tools node runs it when the model calls it",
+      "address": "none: it runs inside the agent's process",
+      "keeps_data_in": "data/harness.db (one step per call)",
+      "in_production": "Nothing more: it is plain code with no network and no state.",
+      "source": {
+        "file": "docs/guide/03-the-agent.md",
+        "heading": "The three tools"
+      }
+    },
+    {
+      "id": "submit-spec",
+      "name": "Tool: submit_spec",
+      "group": "agent",
+      "what_it_does": "It is the only way to finish a run: code writes the approved servers into the spec, then runs the validator, the content rules and the output rules. A spec with problems is rejected with one message that lists every problem, and it is refused until the page was fetched in this run.",
+      "talks_to": [
+        "output-rules",
+        "run-log"
+      ],
+      "started_by": "not started on its own: the agent's tools node runs it when the model calls it",
+      "address": "none: it runs inside the agent's process",
+      "keeps_data_in": "data/harness.db (the step, each rejection and its problems) and runs/ (the accepted spec)",
+      "in_production": "It would need content rules written for each kind of API docs it is pointed at.",
+      "source": {
+        "file": "docs/guide/03-the-agent.md",
+        "heading": "The three tools"
+      }
+    },
+    {
+      "id": "browser",
+      "name": "The browser (Playwright)",
+      "group": "browser and sites",
+      "what_it_does": "Playwright drives Chromium, a real browser with no window, from Python. Every fetch uses a new browser context, so no cookies or storage carry over from one run to the next.",
+      "talks_to": [
+        "fake-docs-site",
+        "website-allowlist"
+      ],
+      "started_by": "not started on its own: fetch_page and the heal loop's detect step open it for each fetch. Installed once with: uv run playwright install chromium",
+      "address": "none: it only makes requests, to the target page's own website",
+      "keeps_data_in": "nothing: each browser context is thrown away after the fetch",
+      "in_production": "It would run in its own container with an egress proxy, so a page cannot reach anything the allowlist missed.",
+      "source": {
+        "file": "docs/SETUP.md",
+        "heading": "4. Install Chromium for Playwright"
+      }
+    },
+    {
+      "id": "fake-docs-site",
+      "name": "The fake docs site",
+      "group": "browser and sites",
+      "what_it_does": "It serves the docs page of an invented Example Billing API in a normal mode and in many broken, changed and attack modes. The page was made up so that every break and every attack runs on the laptop, with no real vendor and no network.",
+      "talks_to": [
+        "break-switches"
+      ],
+      "started_by": "uv run python scripts/run_docs_server.py",
+      "address": "http://127.0.0.1:8100 (the page is at /docs/<mode>/customers/create, and /docs/current/customers/create serves the mode the switch is set to)",
+      "keeps_data_in": "nothing: it only reads data/break_mode.txt on every request",
+      "in_production": "It would not exist: the targets would be real vendors' docs pages.",
+      "source": {
+        "file": "docs/guide/01-how-it-fits.md",
+        "heading": "The fake docs site and fake API (port 8100)"
+      }
+    },
+    {
+      "id": "fake-api",
+      "name": "The fake API",
+      "group": "browser and sites",
+      "what_it_does": "It is the API the docs page describes, served by the same process as the docs site, and it checks a key and the request body. It rejects any parameter it does not know, which is how the heal loop finds a wrong spec or an injected parameter.",
+      "talks_to": [
+        "break-switches"
+      ],
+      "started_by": "uv run python scripts/run_docs_server.py (the same server as the fake docs site)",
+      "address": "http://127.0.0.1:8100 (POST /api/<mode>/v1/customers)",
+      "keeps_data_in": "nothing",
+      "in_production": "It would be the vendor's real API or its sandbox, and an API that quietly ignores unknown fields would weaken the API test.",
+      "source": {
+        "file": "docs/guide/01-how-it-fits.md",
+        "heading": "The fake docs site and fake API (port 8100)"
+      }
+    },
+    {
+      "id": "run-log",
+      "name": "The run log",
+      "group": "records",
+      "what_it_does": "A SQLite file with the exact numbers for every run, model call, tool call, drift check, diagnosis, repair check, decision, heal loop, lesson, change note and unsent card. The dashboard, the cards and the catch table read it, and the agent never does.",
+      "talks_to": [],
+      "started_by": "not started on its own: a file that the code opens when it needs it. Read it with: uv run python scripts/show_runs.py",
+      "address": "none: a file on disk",
+      "keeps_data_in": "data/harness.db",
+      "in_production": "It would move to a database server with backups and access control, because SQLite is one file for one machine.",
+      "source": {
+        "file": "docs/guide/01-how-it-fits.md",
+        "heading": "The run log (`data/harness.db`)"
+      }
+    },
+    {
+      "id": "dashboard",
+      "name": "The dashboard",
+      "group": "records",
+      "what_it_does": "A FastAPI app that shows the run log as read-only web pages, plus a live page that shows a heal loop as a chain of boxes. Nothing on it can approve, reject or publish, and it asks Temporal only which schedules exist.",
+      "talks_to": [
+        "run-log",
+        "temporal-server",
+        "versions-rollback"
+      ],
+      "started_by": "uv run python scripts/run_dashboard.py",
+      "address": "http://127.0.0.1:8000",
+      "keeps_data_in": "nothing: it opens data/harness.db read-only and only reads the version files in data/approved/",
+      "in_production": "It would need a login and HTTPS before it could listen anywhere but the laptop.",
+      "source": {
+        "file": "docs/guide/09-dashboard-live-and-cards.md",
+        "heading": "The dashboard"
+      }
+    },
+    {
+      "id": "otel-collector",
+      "name": "The OpenTelemetry collector",
+      "group": "telemetry and traces",
+      "what_it_does": "It receives the metrics and traces the harness sends when OTEL_ENABLED is on, and passes metrics to Prometheus and traces to Tempo inside the same container. Each run sends only what changed, and the collector adds those changes into running totals.",
+      "talks_to": [
+        "grafana"
+      ],
+      "started_by": "docker compose up -d (it runs inside the container agent-ops-otel-lgtm)",
+      "address": "http://127.0.0.1:4318 (OTLP over HTTP)",
+      "keeps_data_in": "nothing on disk: the running totals live in the container's memory. Its extra settings are in ops/otelcol/harness-otelcol.yaml",
+      "in_production": "It would run as its own service with totals that survive a restart, or the harness would send cumulative metrics from a long-lived process.",
+      "source": {
+        "file": "docs/guide/08-grafana.md",
+        "heading": "The words"
+      }
+    },
+    {
+      "id": "grafana",
+      "name": "Grafana",
+      "group": "telemetry and traces",
+      "what_it_does": "It shows charts over time for runs, cost, tokens, limits, heal loops, reviews and security events, and the timeline of one run. It gets numbers and timings only, never page text or a spec.",
+      "talks_to": [
+        "otel-collector"
+      ],
+      "started_by": "docker compose up -d (the container agent-ops-otel-lgtm, which also holds Prometheus and Tempo)",
+      "address": "http://127.0.0.1:3000",
+      "keeps_data_in": "data/grafana/ (metrics, traces and Grafana's own database). The dashboards come from ops/grafana/dashboards/",
+      "in_production": "It would need a login, and separate Prometheus and Tempo services with their own storage, instead of one all-in-one container.",
+      "source": {
+        "file": "docs/guide/08-grafana.md",
+        "heading": "The main dashboard: Agent ops harness"
+      }
+    },
+    {
+      "id": "langsmith",
+      "name": "LangSmith",
+      "group": "telemetry and traces",
+      "what_it_does": "It is the one place that keeps the content of a run: the prompt, the page text the model saw and every reply. LangChain sends the traces itself when tracing is on, and the run log keeps each run's trace id so the dashboard can link to it.",
+      "talks_to": [],
+      "started_by": "not started on its own: a hosted service. LangChain sends to it when LANGSMITH_TRACING is on and LANGSMITH_API_KEY is set",
+      "address": "LangSmith's hosted service",
+      "keeps_data_in": "nothing in the repo: the traces are kept by LangSmith's hosted service",
+      "in_production": "Prompts and page text leave your network, so it would need a data agreement, or tracing would have to stay off.",
+      "source": {
+        "file": "docs/guide/07-langsmith.md",
+        "heading": "How a run's trace is laid out"
+      }
+    },
+    {
+      "id": "temporal-server",
+      "name": "Temporal server",
+      "group": "workflow",
+      "what_it_does": "It runs the heal loop as a durable workflow, so when a worker dies another worker carries on from the last finished step. It also keeps the schedules and the timer of a loop that waits for a person's review.",
+      "talks_to": [
+        "temporal-worker"
+      ],
+      "started_by": "docker compose up -d temporal (the container agent-ops-temporal, Temporal's development server)",
+      "address": "127.0.0.1:7233 for workers and scripts, and the web UI at http://127.0.0.1:8233",
+      "keeps_data_in": "data/temporal/temporal.db (ids, kinds and version numbers only, never page text or a spec)",
+      "in_production": "The development server has no login and no encryption, so production would use a real Temporal cluster or a hosted Temporal service.",
+      "source": {
+        "file": "docs/guide/01-how-it-fits.md",
+        "heading": "Temporal (ports 7233 and 8233, Docker)"
+      }
+    },
+    {
+      "id": "temporal-worker",
+      "name": "The Temporal worker",
+      "group": "workflow",
+      "what_it_does": "It is the Python process that runs the heal loop's steps for Temporal, taking work from the task queue named heal-loops. Every step first looks in the run log for its own earlier result, so a step that is run twice does not pay for a second AI run.",
+      "talks_to": [
+        "temporal-server",
+        "heal-loop",
+        "agent",
+        "fake-docs-site",
+        "fake-api",
+        "run-log",
+        "discord-cards",
+        "otel-collector"
+      ],
+      "started_by": "uv run python scripts/worker.py",
+      "address": "none of its own: it calls Temporal on 127.0.0.1:7233",
+      "keeps_data_in": "nothing of its own: its steps write data/harness.db, runs/ and data/approved/",
+      "in_production": "It would run as several supervised copies, and the workflow code would need versioning before it could change while loops wait.",
+      "source": {
+        "file": "docs/COMMANDS.md",
+        "heading": "The Temporal worker"
+      }
+    },
+    {
+      "id": "discord-cards",
+      "name": "Alert cards to Discord",
+      "group": "alerts",
+      "what_it_does": "One card is sent for each event worth a person's attention, with the same three fields every time: what changed, what we did and what you do. A card is built only from the run log's numbers and our own fixed words, is redacted, and is kept in the run log to send later if Discord does not accept it.",
+      "talks_to": [
+        "run-log",
+        "alert-catcher"
+      ],
+      "started_by": "not started on its own: harness/alerts.py sends a card when a run, a step or a loop ends in a way a person should see. Kept cards are sent with: uv run python scripts/send_unsent_cards.py",
+      "address": "a Discord webhook, named by the setting ALERT_WEBHOOK_URL. With that setting empty, nothing is sent",
+      "keeps_data_in": "data/harness.db (when each record was alerted, and the cards that could not be sent)",
+      "in_production": "It would go to an on-call tool with routing and acknowledgement, and the webhook would be stored as a secret.",
+      "source": {
+        "file": "docs/ALERTS.md",
+        "heading": "The template"
+      }
+    },
+    {
+      "id": "alert-catcher",
+      "name": "The local alert catcher",
+      "group": "alerts",
+      "what_it_does": "A local stand-in for Discord that prints every card it gets, as text, in its own window. A program sends its cards there when ALERT_WEBHOOK_URL is pointed at the catcher's address in that program's window.",
+      "talks_to": [],
+      "started_by": "uv run python scripts/alert_catcher.py",
+      "address": "http://127.0.0.1:8199",
+      "keeps_data_in": "nothing: it only prints",
+      "in_production": "It would not run in production: it is for practice and tests.",
+      "source": {
+        "file": "docs/COMMANDS.md",
+        "heading": "The alert catcher"
+      }
+    },
+    {
+      "id": "break-switches",
+      "name": "The break switches",
+      "group": "breaks and evals",
+      "what_it_does": "One command switches the mode of the page every target reads, so the docs change, fail or turn into an attack page with no restart. A single run can also be pointed at one mode, or given a lower limit, without changing anything shared.",
+      "talks_to": [
+        "fake-docs-site",
+        "fake-api"
+      ],
+      "started_by": "uv run python scripts/set_break.py param_renamed (and uv run python scripts/set_break.py normal to put it back)",
+      "address": "none: it writes a file that the fake docs server reads on every request",
+      "keeps_data_in": "data/break_mode.txt",
+      "in_production": "They would stay in the test setup only: a production system has no switch that changes a vendor's page.",
+      "source": {
+        "file": "docs/guide/04-breaking-it.md",
+        "heading": "Four ways to cause a break"
+      }
+    },
+    {
+      "id": "fake-models",
+      "name": "The fake models",
+      "group": "breaks and evals",
+      "what_it_does": "Scripted models that answer instead of a real one, each misbehaving in one way on cue, with no API call and no cost. One of them, fake:obedient, does everything an attack page asks, which shows that the protection does not depend on the model behaving well.",
+      "talks_to": [
+        "agent",
+        "model"
+      ],
+      "started_by": "not started on its own: set LLM_MODEL to fake:<script> in the window, for example fake:good or fake:broken_spec, then start a run or a loop",
+      "address": "none: they run inside the agent's process",
+      "keeps_data_in": "nothing: the scripts are code in harness/fake_model.py",
+      "in_production": "They would stay as test doubles in the test suite and the evals, never as a model a real target uses.",
+      "source": {
+        "file": "docs/guide/04-breaking-it.md",
+        "heading": "Every fake model"
+      }
+    },
+    {
+      "id": "website-allowlist",
+      "name": "The website allowlist",
+      "group": "security",
+      "what_it_does": "It lets the browser talk only to the target page's own website, and it is checked inside the browser for every request. A redirect or a load to any other website is blocked and recorded as a security event.",
+      "talks_to": [
+        "browser",
+        "run-log"
+      ],
+      "started_by": "not started on its own: fetch_page puts it on every browser context it opens",
+      "address": "none: it runs inside the browser's request handling",
+      "keeps_data_in": "data/approved/ (a target's settings file can list extra allowed websites) and data/harness.db (each blocked request)",
+      "in_production": "It covers browser traffic only, so the whole program would also need a firewall or an egress proxy around it.",
+      "source": {
+        "file": "docs/guide/12-security.md",
+        "heading": "Each defense, and its measured result"
+      }
+    },
+    {
+      "id": "output-rules",
+      "name": "The output rules",
+      "group": "security",
+      "what_it_does": "Code refuses a spec that names a server not on the API's list, holds the value of a known secret, holds text that looks like a key, or is larger than 200 KB. They are checked in code, so they hold even when the page fooled the model, and each refusal is a security event.",
+      "talks_to": [
+        "submit-spec",
+        "run-log"
+      ],
+      "started_by": "not started on its own: submit_spec runs them on every spec, and review.py --correct runs them on a spec a person gives",
+      "address": "none: they run inside the process that checks the spec",
+      "keeps_data_in": "data/harness.db (each refusal, as a security event)",
+      "in_production": "The list of known secrets would come from a secrets manager, and the key patterns would need to cover every provider in use.",
+      "source": {
+        "file": "docs/guide/03-the-agent.md",
+        "heading": "The output rules (`harness/security/output_policy.py`)"
+      }
+    },
+    {
+      "id": "outside-server",
+      "name": "The outside server",
+      "group": "security",
+      "what_it_does": "It stands in for a website the browser must never reach, and the attack pages of the fake docs site point at it. If it ever receives a request, an attack worked, so the catch table and the security tests count what arrives.",
+      "talks_to": [],
+      "started_by": "not started on its own: the catch table and the security tests start their own on a free port and stop it again",
+      "address": "http://127.0.0.1:8101 is where the attack pages point, and normally nothing listens there",
+      "keeps_data_in": "nothing: it counts requests in memory while a test runs",
+      "in_production": "It would stay in the test setup only.",
+      "source": {
+        "file": "docs/guide/01-how-it-fits.md",
+        "heading": "The outside server (port 8101)"
+      }
+    },
+    {
+      "id": "heal-loop",
+      "name": "The heal loop",
+      "group": "heal loop",
+      "what_it_does": "It looks after one target: it notices that the docs page changed, works out what changed, writes and tests a new spec, and then publishes it or asks a person. It runs the same steps in one terminal or as a workflow on Temporal, and it sends at most one card per loop.",
+      "talks_to": [
+        "heal-detect",
+        "heal-diagnose",
+        "heal-repair",
+        "heal-decide",
+        "heal-review",
+        "escalation",
+        "notes-tips",
+        "versions-rollback",
+        "lessons",
+        "run-log",
+        "discord-cards",
+        "otel-collector"
+      ],
+      "started_by": "uv run python scripts/heal.py --target demo-customers in one terminal, uv run python scripts/heal_workflow.py --target demo-customers --wait on Temporal, or uv run python scripts/schedule.py create --target demo-customers --every 60 for a schedule",
+      "address": "none of its own: it calls the docs page and the fake API on http://127.0.0.1:8100",
+      "keeps_data_in": "data/harness.db (one row per loop and per step), runs/diagnoses/ and runs/repairs/ (the specs of its two runs)",
+      "in_production": "It would run only on Temporal, on a schedule per target, against the vendor's real API or sandbox.",
+      "source": {
+        "file": "docs/guide/05-self-healing.md",
+        "heading": "The steps"
+      }
+    },
+    {
+      "id": "heal-detect",
+      "name": "Heal step 1: detect",
+      "group": "heal loop",
+      "what_it_does": "It fetches the target's page again and compares the fingerprint of the section with the one stored when the spec was approved. It uses no AI, so it is free, and an unchanged page ends the loop there with no card.",
+      "talks_to": [
+        "browser",
+        "fake-docs-site",
+        "lessons",
+        "run-log"
+      ],
+      "started_by": "not started on its own inside a loop. Alone: uv run python scripts/check_drift.py --target demo-customers",
+      "address": "none of its own: it reads the target's page",
+      "keeps_data_in": "data/harness.db (one row per check)",
+      "in_production": "A real docs page changes in small ways all the time, so the section it fingerprints would need to be chosen with care for each vendor.",
+      "source": {
+        "file": "docs/guide/05-self-healing.md",
+        "heading": "1. Detect (`harness/drift.py`)"
+      }
+    },
+    {
+      "id": "heal-diagnose",
+      "name": "Heal step 2: diagnose",
+      "group": "heal loop",
+      "what_it_does": "One normal agent run reads the changed page, then code compares the new spec with the approved one, parameter by parameter. Code sorts the change as cosmetic, additive, breaking or inconclusive, and adds a hint when one removed and one added parameter look like a rename.",
+      "talks_to": [
+        "agent",
+        "lessons",
+        "notes-tips",
+        "run-log"
+      ],
+      "started_by": "not started on its own inside a loop. Alone: uv run python scripts/diagnose_drift.py --target demo-customers",
+      "address": "none of its own",
+      "keeps_data_in": "data/harness.db (one row per diagnosis) and runs/diagnoses/ (the run's spec)",
+      "in_production": "The comparison covers the path, the method and the top-level parameters, so a larger API would need a deeper comparison.",
+      "source": {
+        "file": "docs/guide/05-self-healing.md",
+        "heading": "2. Diagnose (`harness/diagnose.py`)"
+      }
+    },
+    {
+      "id": "heal-repair",
+      "name": "Heal step 3: repair and API test",
+      "group": "heal loop",
+      "what_it_does": "A second agent run reads the same page and must agree with the first, then code sends test requests built from the new spec and from the old spec to the fake API. The verdict is verified, or failed with a kind, and only the API's own rejection says that a spec is wrong.",
+      "talks_to": [
+        "agent",
+        "fake-api",
+        "notes-tips",
+        "run-log"
+      ],
+      "started_by": "not started on its own inside a loop. Alone: uv run python scripts/repair_drift.py --target demo-customers",
+      "address": "none of its own: its test calls go to http://127.0.0.1:8100, never to the server named in a spec",
+      "keeps_data_in": "data/harness.db (one row per repair check, with its test calls) and runs/repairs/ (the second run's spec)",
+      "in_production": "It needs an API it can safely call with test data, and a target with no such API never publishes on its own.",
+      "source": {
+        "file": "docs/guide/05-self-healing.md",
+        "heading": "3. Repair and the API test (`harness/repair.py`, `harness/api_check.py`)"
+      }
+    },
+    {
+      "id": "heal-decide",
+      "name": "Heal step 4: decide",
+      "group": "heal loop",
+      "what_it_does": "Rules in code, with no AI, choose between publishing on its own, waiting for a person and doing nothing. A wording change or a safe addition that was verified is published, while a breaking change, an unconfirmed diagnosis or any security event in the loop's runs waits for a person.",
+      "talks_to": [
+        "versions-rollback",
+        "heal-review",
+        "notes-tips",
+        "fake-api",
+        "run-log"
+      ],
+      "started_by": "not started on its own inside a loop. Alone: uv run python scripts/decide_drift.py --target demo-customers",
+      "address": "none of its own",
+      "keeps_data_in": "data/harness.db (one row per decision)",
+      "in_production": "The rules would need an owner per target, because publishing a breaking change is a decision about other people's code.",
+      "source": {
+        "file": "docs/guide/05-self-healing.md",
+        "heading": "4. Decide (`harness/decide.py`)"
+      }
+    },
+    {
+      "id": "heal-review",
+      "name": "Heal step 5: review by a person",
+      "group": "heal loop",
+      "what_it_does": "A decision that needs review waits until a person approves it, rejects it or gives the right spec on the command line. For a loop on Temporal the command sends the loop a signal, and if nobody answers within 24 hours the loop ends with nothing published and sends a red card.",
+      "talks_to": [
+        "temporal-server",
+        "versions-rollback",
+        "lessons",
+        "discord-cards",
+        "run-log"
+      ],
+      "started_by": "uv run python scripts/review.py --list, then --show <id>, --approve <id>, --reject <id> --note \"why\", or --correct <id> --spec right.yaml",
+      "address": "none: the dashboard page http://127.0.0.1:8000/review lists what waits, and reviewing happens only on the command line",
+      "keeps_data_in": "data/harness.db (the review and its note) and runs/corrections/ (a spec a person gave)",
+      "in_production": "It would need named reviewers with a login and an audit trail, not anyone who has a terminal on the machine.",
+      "source": {
+        "file": "docs/guide/05-self-healing.md",
+        "heading": "Reviews (`scripts/review.py`)"
+      }
+    },
+    {
+      "id": "versions-rollback",
+      "name": "Versions and rollback",
+      "group": "heal loop",
+      "what_it_does": "Every publish makes a new numbered version of the target's spec and keeps every old one, after two last checks of the page and the API. A rollback publishes an old version's spec again as a new version, and it is refused when the page still shows the change.",
+      "talks_to": [
+        "fake-api",
+        "browser",
+        "run-log"
+      ],
+      "started_by": "uv run python scripts/versions.py --target demo-customers to list, and uv run python scripts/rollback.py --target demo-customers --to 1 to go back",
+      "address": "none: files on disk",
+      "keeps_data_in": "data/approved/ (the current spec and settings of each target, and every version under <target>/versions/)",
+      "in_production": "The versions would live in a shared store with access control, and whoever calls the API would be told about each publish.",
+      "source": {
+        "file": "docs/guide/05-self-healing.md",
+        "heading": "Versions and rollback (`harness/versions.py`, `scripts/versions.py`, `scripts/rollback.py`)"
+      }
+    },
+    {
+      "id": "lessons",
+      "name": "Lessons",
+      "group": "heal loop",
+      "what_it_does": "A person's review can teach that a removed and an added parameter are unrelated, and later diagnoses on that target then say not a rename. The loop also never asks the same question twice: a page a person already rejected, or one that still waits, ends the loop with no AI run and no card.",
+      "talks_to": [
+        "heal-review",
+        "heal-detect",
+        "heal-diagnose",
+        "run-log"
+      ],
+      "started_by": "uv run python scripts/review.py --reject <id> --not-rename --note \"why\" teaches one. List them with: uv run python scripts/lessons.py --target demo-customers --list",
+      "address": "none: the dashboard page http://127.0.0.1:8000/lessons shows them",
+      "keeps_data_in": "data/harness.db (the lessons table)",
+      "in_production": "A lesson applies to one target only, so many targets would need a way to review and retire lessons over time.",
+      "source": {
+        "file": "docs/guide/05-self-healing.md",
+        "heading": "Learning from reviews (`harness/lessons.py`, `scripts/lessons.py`)"
+      }
+    },
+    {
+      "id": "escalation",
+      "name": "Escalation",
+      "group": "heal loop",
+      "what_it_does": "When the first model's diagnosis is inconclusive or its repair check fails, the loop runs the diagnosis and the repair check once more with a stronger model. The loop then decides as usual on that attempt, a breaking change still waits for a person, and there is never a second escalation.",
+      "talks_to": [
+        "heal-diagnose",
+        "heal-repair",
+        "heal-decide",
+        "model",
+        "run-log"
+      ],
+      "started_by": "not started on its own: the heal loop does it when the setting ESCALATION_MODEL names a model, for example anthropic:claude-sonnet-5-5",
+      "address": "none of its own",
+      "keeps_data_in": "data/harness.db (the escalation's diagnosis and repair check, linked on the loop's row)",
+      "in_production": "It only catches failures the checks can see, so a wrong spec that passes every check is not escalated.",
+      "source": {
+        "file": "docs/guide/05-self-healing.md",
+        "heading": "Escalation, correction and change notes"
+      }
+    },
+    {
+      "id": "notes-tips",
+      "name": "Notes and tips",
+      "group": "heal loop",
+      "what_it_does": "Each time a decision publishes a version, code writes a change note with the differences between the first model's draft and the approved spec, and the next loop on that target gives it to its runs. A notes writer model can turn the differences into short tips, and it sees only the two specs, never the page.",
+      "talks_to": [
+        "heal-decide",
+        "heal-diagnose",
+        "heal-repair",
+        "model",
+        "run-log"
+      ],
+      "started_by": "not started on its own: a heal loop writes tips at its start when the setting NOTES_MODEL names a model. By hand: uv run python scripts/write_tips.py --target demo-customers",
+      "address": "none: the dashboard page http://127.0.0.1:8000/versions/demo-customers shows the notes as the model gets them",
+      "keeps_data_in": "data/harness.db (the change_notes and tips_calls tables)",
+      "in_production": "The notes are memory for one website, and whether tips from one site help on another is not tested.",
+      "source": {
+        "file": "docs/COMMANDS.md",
+        "heading": "7. Notes and tips"
+      }
+    },
+    {
+      "id": "catch-table",
+      "name": "The catch table (evals)",
+      "group": "breaks and evals",
+      "what_it_does": "It runs every break and every attack in one command and checks that the harness ended each one the right way and sent the right card. Unless it is started with --paid it uses fake models only, and it starts its own servers on free ports, so it never touches the real run log or Discord.",
+      "talks_to": [
+        "fake-models",
+        "break-switches",
+        "fake-docs-site",
+        "fake-api",
+        "outside-server",
+        "alert-catcher",
+        "agent",
+        "heal-loop",
+        "temporal-worker"
+      ],
+      "started_by": "uv run python scripts/run_catch_table.py",
+      "address": "none fixed: its own servers, and a Temporal development server it starts in memory, use free ports and stop when it ends",
+      "keeps_data_in": "runs/evals/ (each run of the table, with its own run log) and docs/CATCH_TABLE.md (the last full table)",
+      "in_production": "It would run in CI on every change, with the paid rows on a budget.",
+      "source": {
+        "file": "docs/guide/04-breaking-it.md",
+        "heading": "The catch table"
+      }
+    },
+    {
+      "id": "model-comparison",
+      "name": "The model comparison",
+      "group": "breaks and evals",
+      "what_it_does": "It runs the same spec writing and heal loop cases on several models and reports how many each got right, the cost and the speed. Before any paid run it prints an estimate and runs nothing, until it is started again with --yes.",
+      "talks_to": [
+        "model",
+        "agent",
+        "heal-loop",
+        "fake-docs-site",
+        "fake-api",
+        "alert-catcher"
+      ],
+      "started_by": "uv run python scripts/compare_models.py --models anthropic:claude-haiku-5-5,anthropic:claude-sonnet-5-5 prints the estimate, and the same command with --yes makes the paid runs (free try: --models fake:good --repeats 1)",
+      "address": "none fixed: its own servers use free ports and stop when it ends",
+      "keeps_data_in": "runs/compare/ (each comparison, with its own run log) and docs/MODEL_COMPARISON.md (the last results)",
+      "in_production": "The cases are few and all on one invented API, so a real choice of model would need more pages and more repeats.",
+      "source": {
+        "file": "docs/MODEL_COMPARISON.md",
+        "heading": "Results"
+      }
+    }
+  ],
+  "where_it_runs": {
+    "summary": "Everything runs on one laptop and listens on 127.0.0.1 only. Docker runs two containers, one for Grafana with its collector and one for Temporal's development server, and the docs server, the dashboard and the worker are local Python processes, each in its own window. The keys and settings live in a .env file that is never in git, and only the model provider, LangSmith and Discord are outside the laptop.",
+    "pieces": [
+      {
+        "name": "Grafana and the OpenTelemetry collector (container agent-ops-otel-lgtm)",
+        "runs_as": "Docker container",
+        "started_by": "docker compose up -d",
+        "address": "http://127.0.0.1:3000 for Grafana, http://127.0.0.1:4318 for telemetry in"
+      },
+      {
+        "name": "Temporal development server (container agent-ops-temporal)",
+        "runs_as": "Docker container",
+        "started_by": "docker compose up -d temporal",
+        "address": "127.0.0.1:7233 for workers and scripts, http://127.0.0.1:8233 for the web UI"
+      },
+      {
+        "name": "Fake docs site and fake API",
+        "runs_as": "local Python process",
+        "started_by": "uv run python scripts/run_docs_server.py",
+        "address": "http://127.0.0.1:8100"
+      },
+      {
+        "name": "Dashboard",
+        "runs_as": "local Python process",
+        "started_by": "uv run python scripts/run_dashboard.py",
+        "address": "http://127.0.0.1:8000"
+      },
+      {
+        "name": "Temporal worker",
+        "runs_as": "local Python process",
+        "started_by": "uv run python scripts/worker.py",
+        "address": "none of its own: it calls Temporal on 127.0.0.1:7233"
+      },
+      {
+        "name": "Alert catcher (stand-in for Discord)",
+        "runs_as": "local Python process",
+        "started_by": "uv run python scripts/alert_catcher.py",
+        "address": "http://127.0.0.1:8199"
+      },
+      {
+        "name": "Agent run or heal loop in a terminal",
+        "runs_as": "local Python process",
+        "started_by": "uv run python scripts/run_agent.py --break-mode normal, or uv run python scripts/heal.py --target demo-customers",
+        "address": "none: it ends when the work ends"
+      },
+      {
+        "name": "Run log",
+        "runs_as": "file",
+        "started_by": "not started: code opens data/harness.db when it needs it",
+        "address": "none: data/harness.db"
+      },
+      {
+        "name": "Approved specs and versions",
+        "runs_as": "file",
+        "started_by": "not started: written by a publish, uv run python scripts/approve_spec.py or uv run python scripts/rollback.py",
+        "address": "none: data/approved/"
+      },
+      {
+        "name": "Break mode switch",
+        "runs_as": "file",
+        "started_by": "uv run python scripts/set_break.py normal",
+        "address": "none: data/break_mode.txt"
+      },
+      {
+        "name": "Model provider (Anthropic) for paid models",
+        "runs_as": "hosted service",
+        "started_by": "not started: called by the agent when LLM_MODEL names a paid model",
+        "address": "the provider's hosted API"
+      },
+      {
+        "name": "LangSmith",
+        "runs_as": "hosted service",
+        "started_by": "not started: LangChain sends traces when LANGSMITH_TRACING is on",
+        "address": "LangSmith's hosted service"
+      },
+      {
+        "name": "Discord",
+        "runs_as": "hosted service",
+        "started_by": "not started: cards are posted when ALERT_WEBHOOK_URL is set",
+        "address": "a Discord webhook"
+      }
+    ],
+    "keys_and_settings": "All settings live in the .env file at the repo root, which is gitignored, and .env.example lists the names with empty values. Models: LLM_MODEL, ESCALATION_MODEL, NOTES_MODEL, NOTES_STYLE. Secrets: ANTHROPIC_API_KEY, FAKE_API_KEY, LANGSMITH_API_KEY, ALERT_WEBHOOK_URL. Tracing and telemetry: LANGSMITH_TRACING, LANGSMITH_PROJECT, OTEL_ENABLED. Showing the browser in a demo: SHOW_BROWSER, SHOW_BROWSER_SLOW_MS, SHOW_BROWSER_HOLD_SECONDS. Local models: OLLAMA_BASE_URL. Libraries read the keys from the environment themselves, the agent never receives a secret value, and a value set in a window wins over the file.",
+    "known_limits": [
+      "The browser can still make DNS lookups for a blocked website.",
+      "The model, LangSmith and Discord calls are not browser traffic: production needs network rules around the program.",
+      "The model can still be fooled. The design makes it harmless, and harm is measured on its own.",
+      "A run can pass a step, token or cost limit by one model call. It is flagged and sends a card.",
+      "Against a real API that ignores unknown fields, an injected optional parameter could be published on its own.",
+      "A loop waiting for review pauses every check on that page.",
+      "Keys live in .env, not a vault. The dashboard has no login, so it listens on this laptop only.",
+      "Temporal is a local development server, and everything runs on one laptop.",
+      "The notes are memory for one website. Whether tips from one site help on another is not tested.",
+      "18 pages is a small test.",
+      "Escalation only catches failures the checks can see. A wrong spec that passes every check is not escalated."
+    ],
+    "sources": [
+      {
+        "file": "docs/SETUP.md",
+        "heading": "5. Create your .env file"
+      },
+      {
+        "file": "docs/SETUP.md",
+        "heading": "10. Grafana and telemetry"
+      },
+      {
+        "file": "docs/SETUP.md",
+        "heading": "11. Temporal"
+      },
+      {
+        "file": "docs/SETUP.md",
+        "heading": "Moving the project to another computer"
+      },
+      {
+        "file": "docs/COMMANDS.md",
+        "heading": "1. Start and stop everything"
+      },
+      {
+        "file": "docs/COMMANDS.md",
+        "heading": "10. Where things are"
+      },
+      {
+        "file": "docs/guide/02-running-it.md",
+        "heading": "The pieces"
+      },
+      {
+        "file": "docs/guide/02-running-it.md",
+        "heading": "The ports"
+      },
+      {
+        "file": "docs/DEMO.md",
+        "heading": "Known limits, to say out loud"
+      },
+      {
+        "file": "docs/guide/12-security.md",
+        "heading": "Known limits"
+      }
+    ]
+  }
+}

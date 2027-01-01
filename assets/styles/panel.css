@@ -1,0 +1,326 @@
+/* The pop-up: the sheet that opens when a part of the map is pressed. It is the frame around a
+   view. The views themselves are in views/, and what they share is in views.css.
+   Every rule here starts with .inside, so nothing in this file styles what is inside a view.
+
+   The sheet is a thing of the world its part lives in:
+   - its edge, its icon and the part's name carry that world's hue (sea, the system's blue, orchid)
+   - its corners follow that world: square for the system, a cut corner for the outside world,
+     round for the people
+
+   CSS ideas used here, in plain words:
+   - ::backdrop is the area the browser draws behind an open <dialog>, over the rest of the page.
+   - position: sticky keeps the head at the top of the sheet while the rest scrolls under it.
+     The foot's two controls stay at the bottom edge the same way, until one of them is opened.
+   - overscroll-behavior: contain stops the page behind from scrolling when the sheet's own
+     scrolling reaches its end. */
+
+.inside {
+  --hue: var(--line);       /* the world's hue, for the edge and the outlines */
+  --hue-text: var(--text);  /* the same, where it is text. The system's blue is too dark for text. */
+  --corner: 0.2rem;
+  --gap: 1.25rem;           /* the room left around the sheet */
+  --pad: clamp(1rem, 2.4vw, 1.75rem);
+
+  /* Centered, with its top always at the same place, so Previous and Next stay under the
+     pointer while the visitor walks through the parts. As tall as its content, up to the window. */
+  width: min(70rem + 2 * var(--pad), 100vw - 2 * var(--gap));
+  max-width: none;
+  min-height: min(30rem, 100dvh - 2 * var(--gap));
+  max-height: calc(100dvh - 2 * var(--gap));
+  margin: var(--gap) auto auto;
+  padding: 0;
+  border: 1.5px solid var(--hue);
+  border-top-width: 4px;
+  border-radius: var(--corner);
+  background: var(--pane);
+  color: var(--text);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+  transform-origin: 0 0; /* the opening motion is measured from the top left corner */
+}
+.inside[data-world="world"] { --hue: var(--sea); --hue-text: var(--sea); }
+.inside[data-world="people"] { --hue: var(--orchid); --hue-text: var(--orchid); --corner: 1.1rem; }
+.inside:focus-visible { outline: none; }
+
+/* The map, dimmed behind the sheet. It fades in and out with the sheet. */
+.inside::backdrop { background: var(--deep, #0b1432); opacity: 0.8; }
+.inside[open]::backdrop { animation: inside-dim 280ms ease-out; }
+.inside[data-closing]::backdrop { animation: inside-undim 280ms ease-in forwards; }
+@keyframes inside-dim { from { opacity: 0; } }
+@keyframes inside-undim { to { opacity: 0; } }
+
+/* ---- The head: icon, name, the walk, and the question. It stays in view. ---- */
+
+.inside-head {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "badge part walk" "badge title walk";
+  column-gap: 0.9rem;
+  align-items: center;
+  padding: 0.75rem var(--pad);
+  border-bottom: 1px solid var(--line);
+  background: var(--pane);
+}
+
+/* The part's icon, in an outlined box shaped like the things of its world. */
+.inside-badge {
+  grid-area: badge;
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border: 1.5px solid var(--hue);
+  border-radius: var(--corner);
+  background: var(--room);
+  color: var(--hue-text);
+}
+.inside-badge .icon { width: 1.75rem; height: 1.75rem; }
+/* A thing of the outside world has a cut corner. clip-path cuts it off, and the slanted line
+   of the outline is drawn back in as a thin stripe of a gradient. */
+.inside[data-world="world"] .inside-badge {
+  --cut: 0.8rem;
+  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%);
+  background: linear-gradient(to top right, transparent calc(50% - 1px), var(--hue) calc(50% - 1px), var(--hue) calc(50% + 1px), transparent calc(50% + 1px)) top right / var(--cut) var(--cut) no-repeat, var(--room);
+}
+
+.inside-part { grid-area: part; align-self: end; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.6rem; line-height: 1.3; }
+.inside-name { font-weight: 700; color: var(--hue-text); }
+.inside-real { font-family: var(--mono); font-size: var(--small); color: var(--soft); }
+.inside-head h2 { grid-area: title; align-self: start; font-size: clamp(1.5rem, 3.2vw, 2.4rem); text-wrap: balance; }
+
+/* The walk: previous, where this part stands, next, and Close. Their places never change. */
+.inside-walk { grid-area: walk; align-self: start; display: flex; align-items: center; gap: 0.35rem; }
+.inside-step, .inside-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 0.3rem;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--normal);
+  cursor: pointer;
+  transition: background-color 160ms, border-color 160ms;
+}
+.inside-step:hover, .inside-close:hover { border-color: var(--text); background: var(--raised); }
+.inside-step .icon, .inside-close .icon { width: 1.25rem; height: 1.25rem; }
+.inside-close { margin-left: 0.75rem; padding: 0 0.7rem 0 0.9rem; }
+
+.inside-place { display: grid; justify-items: center; gap: 0.3rem; min-width: 8.25rem; padding: 0 0.35rem; }
+.inside-count { font-family: var(--mono); font-size: var(--small); line-height: 1; color: var(--soft); font-variant-numeric: tabular-nums; }
+.inside-pips { display: flex; align-items: center; gap: 3px; }
+.inside-pip { width: 7px; height: 7px; border: 1px solid var(--line); border-radius: 1px; opacity: 0.75; }
+.inside-pip[data-world="world"] { border-color: var(--sea); }
+.inside-pip[data-world="people"] { border-color: var(--orchid); border-radius: 50%; }
+.inside-pip[data-first] { margin-left: 5px; }
+.inside-pip[data-here] { width: 11px; height: 11px; opacity: 1; border-color: var(--text); background: var(--text); }
+
+/* ---- The body: one line, the view, the foot. ---- */
+
+.inside-body { padding: 0 var(--pad) 3rem; }
+.inside-line { margin: 0.75rem 0 1.25rem; max-width: 46rem; color: var(--soft); }
+
+/* While a view's file loads. It shows only when loading takes a moment. */
+.inside-wait { display: flex; align-items: center; gap: 0.5rem; padding: 2rem 0; color: var(--soft); }
+.inside-wait[hidden] { display: none; }
+.inside-wait .icon { animation: inside-turn 1.2s linear infinite; }
+@keyframes inside-turn { to { transform: rotate(360deg); } }
+
+/* Nothing in this part yet: a dashed outline, the part's icon in grey (the light for "not reached"). */
+.inside-empty {
+  display: grid;
+  justify-items: center;
+  gap: 0.4rem;
+  padding: clamp(2rem, 7vh, 4rem) 1rem;
+  border: 1.5px dashed var(--line);
+  border-radius: var(--corner);
+  text-align: center;
+}
+.inside-empty-mark {
+  display: grid;
+  place-items: center;
+  width: 4.5rem;
+  height: 4.5rem;
+  margin-bottom: 0.6rem;
+  border: 1.5px dashed var(--grey);
+  border-radius: var(--corner);
+  color: var(--grey);
+}
+.inside-empty-mark .icon { width: 2.1rem; height: 2.1rem; }
+.inside-empty-title { font-stretch: 78%; font-weight: 740; font-size: 1.75rem; line-height: 1.05; }
+.inside-empty-words { max-width: 30rem; color: var(--soft); text-wrap: balance; }
+
+/* Nothing ever reaches this part in this recording. It must not look like "not yet": the outline
+   is solid (nothing is on its way), the ground is a step darker, and the part's icon is struck
+   through. The stroke is a thin slanted stripe of a gradient over the icon's box. */
+.inside-empty[data-empty="never"] { border: 1px solid color-mix(in srgb, var(--line) 55%, transparent); background: color-mix(in srgb, var(--room) 55%, transparent); }
+.inside-empty[data-empty="never"] .inside-empty-mark {
+  border-style: solid;
+  background: linear-gradient(to top right, transparent calc(50% - 1px), var(--grey) calc(50% - 1px), var(--grey) calc(50% + 1px), transparent calc(50% + 1px));
+}
+.inside-empty[data-empty="never"] .inside-empty-mark .icon { opacity: 0.6; }
+.inside-empty[data-empty="never"] .inside-empty-words { max-width: 34rem; }
+
+/* A view that could not be drawn. Red is the light for "failed", with a sign and words. */
+.inside-problem { display: flex; align-items: flex-start; gap: 0.75rem; padding: 1rem 1.1rem; border: 2px solid var(--red); border-radius: 0.3rem; overflow-wrap: anywhere; }
+.inside-problem .icon { width: 1.4rem; height: 1.4rem; margin-top: 0.1rem; color: var(--red); }
+
+/* ---- The foot: two quiet controls side by side, what they open, and the source line. ---- */
+
+.inside-foot {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 2rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+.inside-foot:empty { display: none; }
+/* The two controls stay in view at the bottom edge of the sheet while the view scrolls under
+   them, so "Show the saved files" and "How this part works" are not missed under a long view.
+   Once one is opened (data-open, set by inside.js) the foot is an ordinary block again: an
+   open block can be taller than the sheet, and must scroll with the rest. */
+.inside-foot:not([data-open]) { position: sticky; bottom: 0; z-index: 2; padding-bottom: 0.75rem; background: var(--pane); }
+/* `order` places the pieces whatever their order in the page: the controls first, then the
+   source line at the right end of the same row, then the opened blocks under them. */
+.inside-toggle { order: 1; }
+.inside-source { order: 2; grid-column-end: -1; justify-self: end; text-align: right; text-wrap: balance; color: var(--soft); font-size: var(--normal); }
+.inside-drawer { order: 4; grid-column: 1 / -1; min-width: 0; }
+.inside-how { order: 3; } /* the short one comes first, the long record after it */
+.inside-drawer[hidden] { display: none; }
+
+.inside-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0 0.75rem 0 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: 0.3rem;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--normal);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 160ms, border-color 160ms;
+}
+.inside-toggle:hover { border-color: var(--text); }
+.inside-toggle > .icon:first-child { color: var(--soft); }
+.inside-toggle[aria-expanded="true"] { border-color: var(--text); background: var(--raised); }
+.inside-chevron { margin-left: auto; transition: transform 160ms; }
+/* A few quiet words after a control's label: who it is for, or what is in it. Where the control
+   is narrow they go under the label. */
+.inside-toggle-words { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.5rem; padding: 0.3rem 0; }
+.inside-toggle-hint { color: var(--soft); font-size: var(--small); }
+.inside-toggle[aria-expanded="true"] .inside-chevron { transform: rotate(180deg); }
+
+.inside-drawer { padding: 0.5rem 0 0.75rem; }
+.inside-how { color: var(--soft); font-size: var(--normal); }
+.inside-how p { max-width: 46rem; }
+.inside-how p + p { margin-top: 0.6rem; }
+.inside-how strong { color: var(--text); }
+/* Under a part's description: what it would need in production. Quieter, and set in. */
+.inside-how p.inside-how-more { margin-top: 0.2rem; padding-left: 0.9rem; border-left: 2px solid var(--line); font-size: var(--normal); }
+.inside-how-label { font-family: var(--mono); font-size: var(--small); letter-spacing: 0.06em; text-transform: uppercase; }
+/* The description a view led to ("What if nobody answers?"): marked, so the eye finds it. */
+.inside-how p[data-lit] { margin-left: -0.75rem; padding: 0.35rem 0.75rem; border-left: 3px solid var(--text); background: var(--raised); color: var(--text); }
+.inside-how p.inside-how-where { margin-top: 1rem; padding-top: 0.75rem; border-top: 1px dashed var(--line); }
+
+/* A button inside a view that leads to the foot (data-opens) or to another part's view
+   (data-walk), both wired by inside.js: a quiet line of text with an arrow, the same in every view. */
+.inside :is([data-opens], [data-walk]) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 1.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--normal);
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+.inside :is([data-opens], [data-walk]):hover { text-decoration-thickness: 2px; }
+.inside :is([data-opens], [data-walk]) .icon { width: 0.9rem; height: 0.9rem; flex: none; }
+.inside-raw .raw-name { margin-top: 0.25rem; font-family: var(--mono); font-size: var(--data); }
+.inside-raw .raw-name a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+/* The names in a file that can be pressed for their line, above the file. */
+.inside-raw .raw-words { margin: 0 0 0.6rem; max-width: 46rem; color: var(--soft); font-size: var(--normal); }
+.inside-raw .raw { max-height: 28rem; margin-bottom: 0.5rem; }
+
+/* ---- On a phone, and in a very low window, the sheet is the whole screen. ---- */
+
+@media (max-width: 46rem), (max-height: 30rem) {
+  .inside, .inside[data-world] {
+    --gap: 0rem;
+    width: 100vw;
+    height: 100dvh;
+    min-height: 0;
+    margin: 0;
+    border-width: 4px 0 0;
+    border-radius: 0;
+  }
+  .inside-body { padding-bottom: 1.5rem; }
+}
+/* In a low window the foot does not take room from the view: it is at the end, as before. */
+@media (max-height: 34rem) {
+  .inside-foot:not([data-open]) { position: static; padding-bottom: 0; }
+}
+
+/* In a narrower sheet the question takes the whole width, under the name and the walk. */
+@media (max-width: 64rem) {
+  .inside-head { grid-template-areas: "badge part walk" "title title title"; column-gap: 0.6rem; row-gap: 0.4rem; padding-block: 0.5rem 0.65rem; }
+  .inside-badge { width: 2.75rem; height: 2.75rem; }
+  .inside-badge .icon { width: 1.35rem; height: 1.35rem; }
+  .inside[data-world="world"] .inside-badge { --cut: 0.6rem; }
+  /* The real name goes under the plain name. */
+  .inside-part { align-self: center; flex-direction: column; flex-wrap: nowrap; align-items: flex-start; line-height: 1.2; }
+  .inside-real { font-size: var(--small); overflow-wrap: anywhere; }
+}
+
+@media (max-width: 46rem) {
+  .inside-walk { gap: 0.25rem; }
+  /* The controls stand close together here, so the keyboard's ring sits closer to its button. */
+  .inside-step:focus-visible, .inside-close:focus-visible { outline-offset: 1px; }
+  /* Less room: a smaller icon, the name on one line, and only the word "parts" between the arrows. */
+  .inside-head { column-gap: 0.5rem; }
+  .inside-badge { width: 2.25rem; height: 2.25rem; }
+  .inside-badge .icon { width: 1.2rem; height: 1.2rem; }
+  .inside[data-world="world"] .inside-badge { --cut: 0.5rem; }
+  .inside-name { white-space: nowrap; }
+  .inside-place { min-width: 0; padding: 0 0.15rem; }
+  .inside-pips { display: none; }
+  .inside-count { font-size: var(--small); white-space: nowrap; }
+  .inside-count-word { display: none; }
+  .inside-close { margin-left: 0.25rem; padding: 0; }
+  .inside-close-word { display: none; }
+  .inside-line { margin: 0.6rem 0 1rem; }
+
+  /* The two controls are one under the other, each as wide as the screen. Each opens its
+     block right under itself, so the pieces go back to their order in the page. */
+  .inside-foot { grid-template-columns: minmax(0, 1fr); }
+  .inside-toggle, .inside-drawer, .inside-source { order: 0; grid-column: 1; }
+  .inside-source { justify-self: start; margin-top: 0.25rem; text-align: left; }
+  /* Two controls, one under the other, would cover too much of a small screen: the foot is at the end. */
+  .inside-foot:not([data-open]) { position: static; padding-bottom: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .inside[open]::backdrop, .inside[data-closing]::backdrop { animation: none; }
+}

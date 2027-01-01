@@ -1,0 +1,316 @@
+/* The trace viewer. Every rule here starts with .v-traces so it cannot touch anything else.
+   The viewer's root has that class itself, so this one file styles it in the tour's pop-up,
+   in a sheet opened from another page, and on the trace page.
+
+   The layout is a tracing tool's: the head of the run on top, the tree of steps on the left,
+   the chosen step on the right.
+   CSS ideas used here, in plain words:
+   - grid: the two columns, and the two ends of a row of the tree.
+   - position: sticky keeps the tree in view while the long right side scrolls. Where it stops
+     is --trace-top: a page sets it to the height of whatever stays at its own top.
+   - ::before and ::after draw the thin lines of the tree, without extra elements.
+   - mask-image fades the end of a clipped text, to say "there is more".
+   - color-mix(in srgb, a 30%, transparent) is color a at 30 percent strength: a lighter step
+     of a named color, without a new color. */
+
+/* A code name is small beside its plain name, but never under the smallest size a visitor can read. */
+.v-traces .code-name { font-size: max(0.75em, 0.6875rem); }
+
+/* ---- Above the viewer, in the tour: one tab per run. It names the model, and wraps when there are many. ---- */
+.v-traces .tabs { gap: 0.4rem; margin-bottom: 0.9rem; }
+.v-traces .tab { display: grid; align-content: center; gap: 0.05rem; min-width: 8.5rem; padding: 0.35rem 0.75rem; text-align: left; line-height: 1.25; }
+.v-traces .tab-run::first-letter { text-transform: uppercase; }
+.v-traces .tab-model { display: flex; align-items: center; gap: 0.35rem; font-size: var(--data); font-weight: 400; color: var(--soft); }
+.v-traces .tab[aria-pressed="true"] .code-name, .v-traces .tab[aria-pressed="true"] .tab-model { color: var(--ink-soft); }
+/* A small outlined word: "scripted". */
+.v-traces .scripted-tag { padding: 0 0.35rem; border: 1px solid currentColor; border-radius: 0.2rem; font-family: var(--mono); font-size: var(--small); font-weight: 400; line-height: 1.5; white-space: nowrap; }
+
+/* ---- The head of the run: the answer first, then the facts, then where it came from. ---- */
+/* minmax(0, 1fr): the column may be narrower than its widest child, so a wide table scrolls in its own box. */
+.v-traces .run-head { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.65rem; margin-bottom: 1.1rem; }
+.v-traces .run-answer { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.4rem; }
+.v-traces .tallies { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1.75rem; }
+.v-traces .tally { display: flex; align-items: center; gap: 0.5rem; }
+.v-traces .tally .answer-figure { font-size: 2.4rem; }
+.v-traces .tally .answer-words { font-size: var(--normal); }
+
+/* A harness run has little to say in its head: the counts and the facts share one row. */
+.v-traces [data-project="harness"] .run-head { grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 2.5rem; padding-bottom: 0.65rem; border-bottom: 1px solid var(--line); }
+.v-traces [data-project="harness"] .run-head > * { grid-column: 1 / -1; }
+.v-traces [data-project="harness"] .run-head > .run-answer { grid-column: 1; }
+.v-traces [data-project="harness"] .run-head > .run-facts { grid-column: 2; padding: 0; border: 0; }
+
+/* A grade: passed or not, large, the rule it was judged by, then how near it was (F1). */
+.v-traces .grade-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 1.25rem; }
+.v-traces .verdict .state { gap: 0.45rem; font-stretch: 78%; font-weight: 740; font-size: 2rem; line-height: 1.1; }
+.v-traces .verdict .state .icon { width: 1.6rem; height: 1.6rem; }
+.v-traces .f1 { display: inline-flex; align-items: baseline; }
+.v-traces .f1-figure { font-stretch: 78%; font-weight: 740; font-size: 2rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.v-traces .grade-name { margin-right: 0.4rem; color: var(--soft); font-family: var(--sans); font-size: var(--data); }
+.v-traces .f1 .grade-name { font-size: var(--normal); }
+.v-traces .grade-part { font-family: var(--mono); font-size: var(--data); font-variant-numeric: tabular-nums; }
+.v-traces .grade-part .grade-name.after { margin: 0 0 0 0.4rem; }
+.v-traces .grade-again { color: var(--soft); font-size: var(--normal); }
+.v-traces .grade.again .verdict .state, .v-traces .grade.again .f1-figure { font-size: var(--large); }
+.v-traces .grade.again .verdict .state .icon { width: 1.1rem; height: 1.1rem; }
+.v-traces .run-head .more { margin-left: 0; }
+
+/* What a button of the head opens: the mistakes, or the masked places. */
+.v-traces .revealed { margin-top: 0.5rem; }
+.v-traces .mistakes { max-height: 22rem; overflow: auto; border: 1px solid var(--line); background: var(--deep); }
+.v-traces .mistakes table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: var(--data); }
+.v-traces .mistakes th { position: sticky; top: 0; padding: 0.4rem 0.75rem; border-bottom: 1px solid var(--line); background: var(--deep); color: var(--soft); font-family: var(--sans); font-size: var(--data); font-weight: 400; text-align: left; white-space: nowrap; }
+.v-traces .mistakes td { padding: 0.35rem 0.75rem; border-bottom: 1px solid color-mix(in srgb, var(--line) 35%, transparent); vertical-align: top; overflow-wrap: anywhere; }
+.v-traces .mistakes tr:last-child td { border-bottom: 0; }
+.v-traces .mistake-kind { white-space: nowrap; }
+.v-traces .mistake-kind .icon { margin-right: 0.35rem; color: var(--soft); }
+.v-traces .mistakes-words { margin-top: 0.4rem; font-size: var(--data); }
+
+/* The facts of the run: small names over their values, in a row that wraps. */
+.v-traces .run-facts { display: flex; flex-wrap: wrap; gap: 0.5rem 2rem; margin: 0; padding: 0.6rem 0 0.65rem; border-block: 1px solid var(--line); }
+.v-traces .fact dt { color: var(--soft); font-size: var(--small); line-height: 1.3; }
+.v-traces .fact dd { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.5rem; margin: 0; font-size: var(--normal); font-variant-numeric: tabular-nums; }
+.v-traces .fact dd .code-name { margin-left: 0; }
+.v-traces .fact dd > .icon { color: var(--soft); font-size: var(--data); }
+.v-traces .fact dd .quiet { font-size: var(--data); }
+.v-traces .out-link { display: inline-flex; align-items: center; gap: 0.3rem; font-size: var(--normal); }
+.v-traces .out-link .icon { font-size: 0.85em; }
+
+/* One sentence from the file about this trace: why it is a local copy, how it was built again. */
+.v-traces .run-note { display: flex; gap: 0.5rem; max-width: 60rem; padding: 0.5rem 0.75rem; border: 1px dashed var(--line); color: var(--soft); font-size: var(--normal); }
+.v-traces .run-note .icon { margin-top: 0.2rem; }
+
+/* Under the facts: one row with the buttons for what is masked and where the trace comes from. */
+.v-traces .run-from { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 1.25rem; color: var(--soft); font-size: var(--data); }
+/* The button that names what is masked is long: on a phone its words wrap. */
+.v-traces .run-from .more { max-width: 100%; text-align: left; white-space: normal; }
+/* "Where this comes from", open: one sentence, then the file, the task, the batch, the key. Raw names live here. */
+.v-traces .run-source { max-width: 52rem; padding: 0.6rem 0.9rem; border: 1px dashed var(--line); color: var(--soft); font-size: var(--normal); overflow-wrap: anywhere; }
+.v-traces .run-source dl { display: grid; gap: 0.25rem; margin: 0.5rem 0 0; }
+.v-traces .run-source dl > div { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: 0.75rem; }
+.v-traces .run-source dt { font-size: var(--data); }
+.v-traces .run-source dd { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.6rem; margin: 0; color: var(--text); }
+.v-traces .run-source code { font-size: var(--data); }
+/* What a grade was measured against, beside the verdict. */
+.v-traces .grade-against { color: var(--soft); font-size: var(--normal); }
+.v-traces .masked-list { max-width: 52rem; padding: 0.6rem 0.9rem; border: 1px dashed var(--line); font-size: var(--normal); }
+.v-traces .masked-list ul { display: grid; gap: 0.3rem; margin: 0; padding: 0; list-style: none; }
+.v-traces .masked-list li { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr); gap: 0.75rem; }
+.v-traces .masked-count { font-family: var(--mono); font-size: var(--data); font-variant-numeric: tabular-nums; text-align: right; }
+.v-traces .masked-list p { margin-top: 0.5rem; font-size: var(--data); }
+
+/* ---- The marks of the kinds: a shape and an icon. Loud for a model call, quiet for a routing step. ---- */
+.v-traces .mark { display: grid; place-items: center; flex: none; width: 1.5rem; height: 1.5rem; border: 1.5px solid var(--text); font-size: var(--data); }
+.v-traces .mark-model { border-radius: 50%; background: var(--text); color: var(--room); }
+.v-traces .mark-tool { border-radius: 0.2rem; }
+.v-traces .mark-graph, .v-traces .mark-run { border-color: transparent; color: var(--soft); font-size: var(--normal); }
+.v-traces .mark-route { position: relative; border: 0; }
+.v-traces .mark-route::before { content: ""; width: 0.45rem; height: 0.45rem; border: 1.5px solid var(--line); transform: rotate(45deg); }
+/* Our own code stepping in between the model and its tools: a check, a security event, a reminder. */
+.v-traces .mark-check, .v-traces .mark-security, .v-traces .mark-reminder { border: 1.5px dashed var(--line); border-radius: 0.2rem; color: var(--soft); }
+
+/* ---- A state: a shape and a word. ---- */
+.v-traces .state { display: inline-flex; align-items: center; gap: 0.3rem; font-size: var(--data); white-space: nowrap; }
+.v-traces .state-ok .icon { color: var(--green); }
+.v-traces .state-failed .icon { color: var(--red); }
+.v-traces .state-working .icon { color: var(--blue); }
+.v-traces .state-stopped .icon, .v-traces .state-other .icon { color: var(--grey); }
+
+/* ---- A bar: a size the eye can compare. ---- */
+.v-traces .bar { display: inline-flex; flex: none; width: 3.25rem; height: 0.4rem; background: color-mix(in srgb, var(--line) 30%, transparent); }
+.v-traces .bar-fill { background: var(--text); min-width: 1px; }
+.v-traces .bar.two { width: 5rem; gap: 2px; background: none; }
+.v-traces .bar-in { background: var(--line); }
+.v-traces .bar-out { background: var(--text); }
+
+/* ---- The two columns. ---- */
+.v-traces .trace { display: grid; grid-template-columns: 26.5rem minmax(0, 1fr); gap: 1.5rem; align-items: start; }
+.v-traces .trace.is-flat { grid-template-columns: 22rem minmax(0, 1fr); }
+
+/* ---- Left: the tree, or the list. ---- */
+.v-traces .tree-box { position: sticky; top: var(--trace-top, 6rem); max-height: calc(100dvh - var(--trace-top, 6rem) - 3.5rem); overflow: auto; border: 1.5px solid var(--line); background: var(--room); scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.v-traces .tree-box > summary { display: none; }
+.v-traces .tree-box > summary::before, .v-traces .tree-box[open] > summary::before { content: none; }
+.v-traces .tree-head { display: flex; justify-content: space-between; padding: 0.35rem 0.6rem; border-bottom: 1px solid var(--line); color: var(--soft); font-family: var(--mono); font-size: var(--small); }
+.v-traces .tree-head span:last-child { text-align: right; }
+.v-traces .tree-head small { display: block; font-size: inherit; }
+.v-traces .tree { padding: 0.25rem 0; }
+
+.v-traces .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.75rem; align-items: stretch; width: 100%; min-height: 2.25rem; padding: 0 0.6rem; border: 0; border-radius: 0; background: none; color: var(--text); font: inherit; font-size: var(--normal); text-align: left; cursor: pointer; scroll-margin: 2rem; }
+.v-traces button.row:not([aria-pressed="true"]):hover { background: var(--lift); }
+.v-traces .row:focus-visible { outline-offset: -3px; }
+/* The focus ring is white everywhere. On the filled row white would not show, so there it is the page's blue, inside the row. */
+.v-traces .row[aria-pressed="true"]:focus-visible { outline: 2px solid var(--room); outline-offset: -4px; }
+.v-traces .row-name { display: flex; align-items: center; min-width: 0; }
+.v-traces .row-name .mark { margin-right: 0.5rem; }
+.v-traces .row-words { min-width: 0; overflow-wrap: anywhere; }
+.v-traces .row-size { display: flex; flex-direction: column; justify-content: center; align-items: flex-end; gap: 0.1rem; font-family: var(--mono); font-size: var(--small); font-variant-numeric: tabular-nums; }
+.v-traces .row-time { display: flex; align-items: center; gap: 0.5rem; }
+.v-traces .row-tokens { display: flex; align-items: center; gap: 0.3rem; color: var(--soft); }
+.v-traces .row-failed { display: flex; align-items: center; gap: 0.3rem; font-family: var(--sans); }
+.v-traces .row-failed .icon { color: var(--red); }
+
+/* A model call is the tallest row, a routing step the shortest and the quietest. */
+.v-traces .row.kind-model { min-height: 3rem; font-weight: 700; }
+.v-traces .row.kind-graph, .v-traces .row.kind-run, .v-traces .row.kind-check, .v-traces .row.kind-security, .v-traces .row.kind-reminder { color: var(--soft); }
+.v-traces .row.kind-route { min-height: 1.6rem; color: var(--soft); font-size: var(--data); }
+.v-traces .row.kind-route .code-name { font-size: var(--small); }
+.v-traces .row.kind-route .row-size { font-size: var(--small); }
+.v-traces .row.kind-route .row-time { color: var(--soft); }
+.v-traces .row.kind-route .bar { visibility: hidden; }
+.v-traces .row.is-running { cursor: default; }
+
+/* The chosen row is filled. */
+.v-traces .row[aria-pressed="true"] { background: var(--text); color: var(--room); }
+.v-traces .row[aria-pressed="true"] .code-name, .v-traces .row[aria-pressed="true"] .row-tokens, .v-traces .row[aria-pressed="true"] .row-time { color: var(--ink-soft); }
+.v-traces .row[aria-pressed="true"]:not(.kind-route) .row-time { color: var(--room); }
+.v-traces .row[aria-pressed="true"] .mark { border-color: var(--room); color: var(--room); background: none; }
+.v-traces .row[aria-pressed="true"] .mark-graph, .v-traces .row[aria-pressed="true"] .mark-run { border-color: transparent; }
+.v-traces .row[aria-pressed="true"] .mark-model { background: var(--room); color: var(--text); }
+.v-traces .row[aria-pressed="true"] .mark-route::before { border-color: var(--room); }
+.v-traces .row[aria-pressed="true"] .bar { background: color-mix(in srgb, var(--room) 25%, transparent); }
+.v-traces .row[aria-pressed="true"] .bar-fill { background: var(--room); }
+.v-traces .row[aria-pressed="true"] .row-failed .icon { color: var(--ink-red); }
+.v-traces .row[aria-pressed="true"] .limb::before, .v-traces .row[aria-pressed="true"] .limb::after { border-color: var(--ink-soft); }
+
+/* The thin lines of the tree. Each piece is as wide as one step of indent, and as tall as its row. */
+.v-traces .limb { position: relative; flex: none; align-self: stretch; width: 1.25rem; }
+.v-traces .limb::before, .v-traces .limb::after { content: ""; position: absolute; left: 0.75rem; border: 0 solid var(--line); }
+.v-traces .limb.pipe::before, .v-traces .limb.tee::before { top: 0; bottom: 0; border-left-width: 1px; }
+.v-traces .limb.elbow::before { top: 0; height: 50%; border-left-width: 1px; }
+.v-traces .limb.tee::after, .v-traces .limb.elbow::after { top: 50%; right: 0.1rem; border-top-width: 1px; }
+
+/* ---- Right: the chosen step. ---- */
+.v-traces .step-side { display: grid; gap: 1.25rem; min-width: 0; }
+.v-traces .step-place { min-width: 0; }
+.v-traces .step-head { padding-bottom: 0.75rem; border-bottom: 1px solid var(--line); scroll-margin-top: calc(var(--trace-top, 6rem) + 2rem); }
+.v-traces .step-head h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.6rem; font-size: 1.5rem; }
+/* The name takes the room that is left and wraps inside it, so the mark stays beside it on a phone. */
+.v-traces .step-head h3 > span:not(.mark, .state) { flex: 1 1 10rem; min-width: 0; }
+.v-traces .step-head h3 .state { margin-left: auto; font-stretch: 100%; font-weight: 400; font-size: var(--normal); letter-spacing: 0; }
+.v-traces .step-head h3 .mark { width: 1.9rem; height: 1.9rem; font-size: var(--normal); }
+.v-traces .step-head .code-name { font-stretch: 100%; letter-spacing: 0; overflow-wrap: anywhere; }
+.v-traces .facts { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 1.5rem; margin: 0.6rem 0 0; padding: 0; list-style: none; color: var(--soft); font-size: var(--normal); }
+.v-traces .fact-size { display: flex; align-items: center; gap: 0.5rem; font-family: var(--mono); font-size: var(--data); font-variant-numeric: tabular-nums; color: var(--text); }
+.v-traces .step-error { display: flex; gap: 0.5rem; margin-top: 0.75rem; padding: 0.5rem 0.75rem; border: 1.5px solid var(--red); font-family: var(--mono); font-size: var(--data); overflow-wrap: anywhere; }
+.v-traces .step-error .icon { margin-top: 0.15rem; color: var(--red); }
+
+.v-traces .io { margin-top: 1.25rem; }
+.v-traces .io h4 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.75rem; margin-bottom: 0.6rem; font-size: var(--large); }
+.v-traces .io-words { font-stretch: 100%; font-weight: 400; font-size: var(--normal); letter-spacing: 0; color: var(--soft); }
+.v-traces .code { max-height: 14rem; }
+.v-traces .reply .code { max-height: 26rem; }
+.v-traces .field-name { display: flex; align-items: center; min-height: 1.75rem; margin: 0.4rem 0 0.2rem; color: var(--soft); font-family: var(--mono); font-size: var(--small); }
+
+/* A masked place: the line the export put there, as it is, as a quiet note. Not an error. */
+.v-traces .masked { display: inline-block; padding: 0.15rem 0.55rem; border: 1px dashed var(--soft); border-radius: 0.2rem; color: var(--soft); font-family: var(--sans); font-size: var(--data); line-height: 1.45; white-space: normal; }
+.v-traces .masked-word { border-bottom: 1px dashed var(--soft); color: var(--soft); }
+
+/* No conversation was kept: a designed empty state that says why. */
+.v-traces .no-talk { display: grid; justify-items: center; gap: 0.4rem; padding: 1.5rem 1rem; border: 1.5px dashed var(--line); text-align: center; }
+.v-traces .no-talk-mark { display: grid; place-items: center; width: 3rem; height: 3rem; border: 1.5px dashed var(--line); border-radius: 50%; color: var(--soft); font-size: var(--large); }
+.v-traces .no-talk-title { font-stretch: 78%; font-weight: 740; font-size: 1.5rem; line-height: 1.1; }
+.v-traces .no-talk-words { max-width: 34rem; color: var(--soft); text-wrap: balance; }
+
+/* A conversation. What the model was sent sits on the left, outlined. The model speaks from the right, filled. */
+.v-traces .talk { display: grid; gap: 0.5rem; }
+.v-traces .message { position: relative; min-width: 0; margin-right: 2.5rem; padding: 0.4rem 0.75rem 0.55rem; border: 1px solid var(--line); border-radius: 0.2rem; background: var(--room); }
+.v-traces .from-system { border-style: dashed; }
+.v-traces .from-outside { border-color: var(--sea); } /* the text of the docs page: the outside world's hue */
+.v-traces .from-outside .speaker > .icon { color: var(--sea); }
+.v-traces .from-model { margin-right: 0; margin-left: 2.5rem; border-color: var(--text); border-left-width: 4px; background: var(--raised); }
+.v-traces .from-model.reply { border-width: 2px 2px 2px 4px; }
+/* A tool result sits close under the call it answers, joined to it by a short line. */
+.v-traces .answers-call { margin-top: -0.2rem; }
+.v-traces .answers-call::before { content: ""; position: absolute; left: 3.25rem; bottom: 100%; height: 0.3rem; margin-bottom: 1px; border-left: 1px solid var(--line); }
+.v-traces .speaker { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.5rem; min-height: 1.75rem; font-size: var(--data); }
+.v-traces .speaker-name { font-size: var(--data); font-weight: 700; }
+.v-traces .speaker-tool { color: var(--soft); }
+.v-traces .speaker-tool .code-name { margin-left: 0.4em; }
+/* What the model thought before it answered: quieter than its answer, set off by a dashed line. */
+.v-traces .thinking { margin: 0.15rem 0 0.5rem; padding-left: 0.75rem; border-left: 2px dashed var(--line); }
+.v-traces .thinking-name, .v-traces .said-name { display: flex; align-items: center; gap: 0.4rem; min-height: 1.75rem; color: var(--soft); font-size: var(--data); }
+.v-traces .message .thinking .code.text { max-height: 22rem; margin: 0; padding: 0 0.5rem 0 0; border: 0; background: none; color: var(--soft); }
+.v-traces .message .thinking .code.text.clipped { max-height: 6.5rem; }
+/* A long text of a message has no box of its own: the message is its box. */
+.v-traces .message > .code.text, .v-traces .message > .clip > .code.text { max-height: 16rem; margin-top: 0.25rem; }
+.v-traces .message > .clip > .code.text.clipped { max-height: 3.65rem; margin-top: 0; padding: 0; border: 0; background: none; }
+.v-traces .words { font-size: var(--normal); white-space: pre-wrap; overflow-wrap: anywhere; }
+/* A long text starts as its first lines, fading out. The button on the line above it shows all of it. */
+.v-traces .code.clipped { max-height: 3.65rem; overflow: hidden; -webkit-mask-image: linear-gradient(var(--deep) 45%, transparent 98%); mask-image: linear-gradient(var(--deep) 45%, transparent 98%); }
+.v-traces .code.yaml.clipped, .v-traces .code.json.clipped { max-height: 5rem; }
+.v-traces .more { display: inline-flex; align-items: center; gap: 0.35rem; min-height: 1.75rem; margin-left: auto; padding: 0 0.6rem; border: 1px solid var(--line); border-radius: 0.3rem; background: none; color: var(--text); font-family: var(--sans); font-size: var(--data); font-weight: 400; white-space: nowrap; cursor: pointer; }
+.v-traces .more:hover { border-color: var(--text); background: var(--lift); }
+
+.v-traces .tool-call + .tool-call { margin-top: 0.75rem; padding-top: 0.6rem; border-top: 1px solid var(--line); }
+.v-traces .tool-call-name { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.4rem; min-height: 1.75rem; font-size: var(--normal); }
+.v-traces .tool-call-name > .and { color: var(--soft); }
+.v-traces .tool-call-name .quiet { font-size: var(--normal); }
+.v-traces .tool-call .code { margin-top: 0.4rem; }
+
+/* What a routing step chose. */
+.v-traces .chose { display: flex; align-items: center; gap: 0.5rem; font-size: var(--large); }
+.v-traces .chose .icon { color: var(--soft); }
+
+/* What a rule check sent back to the model. */
+.v-traces .sent-back { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+.v-traces .sent-back li { padding: 0.5rem 0.75rem; border: 1px solid var(--line); border-left-width: 4px; background: var(--room); font-size: var(--normal); overflow-wrap: anywhere; }
+
+/* The agent's state: a ledger of short fields, in two columns. */
+.v-traces .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: dense; gap: 0 1.5rem; margin: 0.5rem 0 0; font-family: var(--mono); font-size: var(--small); }
+.v-traces .field { display: flex; justify-content: space-between; gap: 1rem; padding: 0.22rem 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 35%, transparent); }
+.v-traces .field.wide { grid-column: 1 / -1; }
+.v-traces .field dt { color: var(--soft); }
+.v-traces .field dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+.v-traces .field dd .masked { font-size: var(--small); text-align: left; }
+.v-traces .long-field { margin-top: 0.75rem; }
+
+/* Previous and next step, under the chosen step. Only on a phone: a wide screen has the tree beside it. */
+.v-traces .step-walk { display: none; }
+.v-traces .walk { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; min-height: 2.75rem; border: 1px solid var(--line); border-radius: 0.3rem; background: none; color: var(--text); font: inherit; font-size: var(--normal); cursor: pointer; }
+.v-traces .walk:disabled { opacity: 0.45; cursor: default; }
+.v-traces .empty-fields { margin-top: 0.75rem; color: var(--soft); font-family: var(--mono); font-size: var(--small); overflow-wrap: anywhere; }
+.v-traces .empty-fields span { font-family: var(--sans); font-size: var(--data); }
+
+/* ---- A phone: one column. The steps are a closed block that names the chosen step. ---- */
+@media (max-width: 59.99rem) {
+  .v-traces .trace, .v-traces .trace.is-flat { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  .v-traces .tree-box { position: static; max-height: none; overflow: visible; }
+  .v-traces .tree-box > summary { display: flex; align-items: center; gap: 0.5rem; min-height: 3rem; padding: 0.4rem 0.75rem; font-weight: 700; cursor: pointer; scroll-margin-top: 9rem; }
+  .v-traces .tree-box > summary .chevron { margin-left: auto; }
+  .v-traces .tree-box[open] > summary { border-bottom: 1px solid var(--line); }
+  .v-traces .tree-box[open] > summary .chevron { transform: rotate(180deg); }
+  .v-traces .tree-chosen .quiet { font-weight: 400; }
+  .v-traces .row, .v-traces .row.kind-route { min-height: 2.75rem; }
+  .v-traces .row .code-name { display: none; } /* no room beside the plain name. The code name is in the step's own head. */
+  .v-traces .more { min-height: 2.75rem; }
+  .v-traces .step-walk { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-top: 1.25rem; }
+  .v-traces .step-head { scroll-margin-top: 13rem; }
+  .v-traces .message { margin-right: 1rem; }
+  .v-traces .from-model { margin-right: 0; margin-left: 1rem; }
+  .v-traces .answers-call::before { left: 1.75rem; }
+  .v-traces .fields { grid-template-columns: minmax(0, 1fr); }
+  .v-traces .tally .answer-figure { font-size: 1.75rem; }
+  .v-traces .verdict .state, .v-traces .f1-figure { font-size: 1.6rem; }
+  .v-traces .tab { flex: 1 1 8.5rem; }
+  .v-traces .run-facts { gap: 0.5rem 1.5rem; }
+  .v-traces [data-project="harness"] .run-head > .run-answer, .v-traces [data-project="harness"] .run-head > .run-facts { grid-column: 1 / -1; }
+  .v-traces .out-link { min-height: 2.75rem; }
+  .v-traces .mistakes table { min-width: 34rem; }
+}
+
+/* ---- On the trace page: the page's <main> has the class too, so its head can be small and the trace is in view. ---- */
+.v-traces.doc { --trace-top: 1rem; }
+.v-traces > .page-head { gap: 0.4rem; padding: 1.5rem 0 1.25rem; }
+.v-traces > .page-head h1 { max-width: none; font-size: clamp(1.75rem, 4vw, 2.4rem); }
+.v-traces > .page-head .lead { font-size: var(--normal); }
+/* A fresh run: the same page as run each way, as a row of links. The one that is open is filled. */
+.v-traces .same-page { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.9rem; margin-bottom: 1rem; font-size: var(--normal); }
+.v-traces .same-page p { color: var(--soft); }
+.v-traces .same-page ul { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
+.v-traces .same-page li a { display: grid; gap: 0.05rem; min-height: 2.75rem; padding: 0.3rem 0.7rem; border: 1px solid var(--line); border-radius: 0.3rem; color: var(--text); line-height: 1.25; text-decoration: none; }
+.v-traces .same-page li a:hover { border-color: var(--text); background: var(--lift); }
+.v-traces .same-page li a > span:not(.state) { color: var(--soft); font-size: var(--data); }
+.v-traces .same-page li a[aria-current="page"] { border-color: var(--text); background: var(--text); color: var(--room); }
+.v-traces .same-page li a[aria-current="page"] > span:not(.state) { color: var(--ink-soft); }
+.v-traces .same-page li a[aria-current="page"] .state .icon { color: currentColor; }

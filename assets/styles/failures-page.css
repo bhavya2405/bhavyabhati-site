@@ -1,0 +1,289 @@
+/* The page "Every failure, caught" (assets/scripts/failures-page.js). Every rule starts with
+   .failures-page. The shared pieces are in pages.css, the recorded detail of a row is in
+   catch-detail.css, and the large alert card in a sheet uses views/alert.css.
+
+   What is here, in the page's order:
+     the top          the two large numbers, and the four links down the page
+     1 the field      one mark per row of the catch table, a line of marks per group
+     1 the table      the filters, and what is special in a row
+     2 attacks        the large number beside the two bars, the small marks for runs
+     3 the models     the comparison table and the two grids of cases
+     4 the cards      the wall of small alert cards, and the large one in a sheet
+
+   The marks keep the rules of the whole site: green went right, red went wrong, and each has its
+   own shape and a word. Filled is a failure made on purpose, hollow is a normal case. They are the
+   same marks as in the recorded detail of a row (catch-detail.css).
+
+   CSS ideas used here, in plain words:
+   - `grid` lays children out in columns and rows. "repeat(4, minmax(0, 1fr))" is four equal columns.
+   - color-mix(in srgb, X 40%, transparent) is the color X at 40% strength.
+   - var(--bar, var(--line)) reads a card's own color, which the script hands over as --bar from
+     the data, and falls back to the line color when there is none.
+   - "@media (max-width: 46rem)" holds the rules for a phone. "(hover: none)" is a screen with no
+     pointer to hover with, such as a phone. */
+
+/* ---- The top ---- */
+
+.failures-page .page-head .stat-row { margin-top: 0.85rem; }
+.failures-page .page-head .note-line { margin-top: 0.35rem; }
+
+/* The four things on this page, as four links: a number plate, the name, how much is there. */
+.failures-page .local-index { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; margin-bottom: 2.75rem; }
+.failures-page .local-index a {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0 0.8rem;
+  min-height: 3.75rem;
+  padding: 0.55rem 0.9rem 0.6rem;
+  border: 1.5px solid var(--line);
+  border-radius: 0.2rem;
+  background: var(--room);
+  text-decoration: none;
+  transition: background-color 160ms, border-color 160ms;
+}
+.failures-page .local-index a:hover { border-color: var(--text); background: var(--raised); }
+.failures-page .local-index .plate { grid-row: 1 / span 2; }
+.failures-page .local-index strong { font-stretch: 78%; font-weight: 740; font-size: var(--large); line-height: 1.15; }
+.failures-page .local-index strong + span { color: var(--soft); font-family: var(--mono); font-size: var(--small); }
+
+/* A section reached by a link stops a little under the top of the window. */
+.failures-page .section, .failures-page .filters { scroll-margin-top: 1rem; }
+.failures-page .section-head a { color: var(--text); }
+
+/* ---- 1. The field: one mark per row ---- */
+
+.failures-page .field { padding: 1rem 1.15rem 0.85rem; border: 1.5px solid var(--line); border-radius: 0.2rem; background: var(--room); }
+/* If anything was missed, the whole field is framed in red. */
+.failures-page .field[data-clean="false"] { border-color: var(--red); border-width: 2px; }
+.failures-page .field-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.5rem 2rem; padding-bottom: 0.8rem; border-bottom: 1px solid var(--hair); }
+.failures-page .field-line { max-width: 40rem; }
+.failures-page .legend { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin: 0; padding: 0; list-style: none; }
+.failures-page .legend li { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.9rem; }
+/* The two kinds of case, each in front of its two marks. */
+.failures-page .legend-kind { color: var(--soft); font-size: var(--data); }
+.failures-page .legend-one { display: inline-flex; align-items: baseline; gap: 0.45rem; }
+.failures-page .legend-count { font-family: var(--mono); font-size: var(--small); font-variant-numeric: tabular-nums; }
+
+/* A group is one line: its name and how many rows it has, then its marks. A longer line is a larger group. */
+.failures-page .field-rows { display: grid; margin-top: 0.75rem; }
+.failures-page .field-row { display: grid; grid-template-columns: 14rem minmax(0, 1fr); align-items: center; gap: 0 1.25rem; }
+.failures-page .field-group { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; font-size: var(--normal); }
+.failures-page .field-count { color: var(--soft); font-family: var(--mono); font-size: var(--small); font-variant-numeric: tabular-nums; }
+.failures-page .field-marks { display: flex; flex-wrap: wrap; }
+
+/* A mark is a button. The shape inside it says the result. */
+.failures-page .mark { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; padding: 0; border: 0; border-radius: 0.2rem; background: none; cursor: pointer; transition: background-color 160ms; }
+.failures-page .mark::before { content: ""; box-sizing: border-box; width: 1.15rem; height: 1.15rem; border: 2.5px solid var(--grey); border-radius: 50%; transition: opacity 160ms, transform 160ms; }
+.failures-page .mark[data-result="caught"]::before { border-color: var(--green); background: var(--green); }
+.failures-page .mark[data-result="ok"]::before { border-color: var(--green); }
+/* What went wrong must stand out: a red square, larger, on a red ground. */
+.failures-page .mark:is([data-result="missed"], [data-result="false-alarm"]) { background: color-mix(in srgb, var(--red) 28%, transparent); }
+.failures-page .mark:is([data-result="missed"], [data-result="false-alarm"])::before { width: 1.4rem; height: 1.4rem; border-color: var(--red); border-radius: 0.15rem; }
+.failures-page .mark[data-result="missed"]::before { background: var(--red); }
+.failures-page .mark:hover, .failures-page .mark:focus-visible { background: var(--lift); }
+.failures-page .mark:hover::before { transform: scale(1.15); }
+.failures-page .mark:focus-visible { outline-offset: -2px; }
+/* A mark that the filters under the picture leave out steps back. */
+.failures-page .mark[data-off]::before { opacity: 0.2; }
+
+/* The line under the marks: the case the pointer is on. */
+.failures-page .field-readout { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 1rem; min-height: 2.4rem; margin-top: 0.75rem; padding-top: 0.7rem; border-top: 1px solid var(--hair); color: var(--soft); font-size: var(--normal); }
+.failures-page .field-readout strong { color: var(--text); }
+.failures-page .mode-name { margin-right: 0.35rem; color: var(--sea); font-size: var(--small); }
+@media (hover: none) { .failures-page .field-readout { display: none; } }
+
+/* ---- 1. The table ---- */
+
+.failures-page .filters { display: flex; flex-wrap: wrap; align-items: end; gap: 1rem 2.25rem; }
+.failures-page .filter { display: grid; gap: 0.3rem; min-width: 0; }
+.failures-page .filter.wide { flex: 0 0 100%; }
+.failures-page .filters .search { flex: 1 1 14rem; }
+.failures-page .shown-line { color: var(--soft); font-family: var(--mono); font-size: var(--small); }
+.failures-page .shown-line + * { margin-top: 0.5rem; }
+.failures-page .none-line { padding: 1rem 1.15rem; border: 1.5px dashed var(--line); border-radius: 0.2rem; color: var(--soft); }
+.failures-page [hidden] { display: none; }
+
+.failures-page .catch-table th[scope="row"] { min-width: 13rem; }
+.failures-page .row-group { display: block; margin: 0.1rem 0 0 1rem; color: var(--soft); font-family: var(--mono); font-size: var(--small); }
+.failures-page .nothing { color: var(--soft); }
+.failures-page .differs { color: var(--red); font-weight: 700; }
+.failures-page .had-to { display: block; margin-top: 0.15rem; color: var(--soft); font-size: var(--small); }
+.failures-page .catch-table .catch-detail-light { color: var(--text); }
+
+/* The name of a page mode inside a cause. A docs page is a thing of the outside world, so it is
+   sea. The dashed line under it says it can be pressed. A press shows what the mode does. */
+.failures-page .mode { max-width: 100%; padding: 0; text-align: left; border: 0; background: none; color: var(--sea); font: inherit; text-decoration: underline dashed 1px; text-underline-offset: 0.3em; cursor: pointer; }
+.failures-page .mode:hover, .failures-page .mode[aria-expanded="true"] { text-decoration-style: solid; }
+.failures-page .mode-meaning { display: block; margin-top: 0.4rem; padding: 0.3rem 0.6rem; border-left: 2px solid var(--sea); background: var(--deep); color: var(--soft); font-family: var(--sans); font-size: var(--normal); line-height: 1.4; }
+.failures-page .mode-meaning[hidden] { display: none; }
+.failures-page .mode-meaning code { color: var(--sea); font-size: var(--small); }
+
+/* ---- 2. Attacks ---- */
+
+/* The one large number, and beside it the two bars to compare: how often the model was fooled, how often harm came out. */
+.failures-page .attack-top { display: grid; grid-template-columns: auto minmax(0, 30rem); align-items: center; gap: 1.25rem clamp(2rem, 7vw, 5rem); }
+.failures-page .attack-compare { display: grid; gap: 0.75rem; }
+.failures-page .attack-compare .pair { font-size: var(--data); }
+.failures-page .attack-compare .meter { height: 0.9rem; }
+.failures-page .attack-models { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; color: var(--soft); font-size: var(--normal); }
+
+/* A part of a section with its own small head. */
+.failures-page .block { display: grid; gap: 0.75rem; margin-top: 2.25rem; }
+.failures-page .block > * { min-width: 0; }
+.failures-page .sub-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 1rem; }
+.failures-page .sub-head h3 { font-size: 1.5rem; }
+.failures-page .sub-head p { color: var(--soft); font-size: var(--normal); }
+
+/* An attack: what the page says in plain words, with its code name small under it. */
+.failures-page .attack-table th[scope="row"] { width: 34%; }
+/* A long column name takes two rows, so a table is never wider than the page. */
+.failures-page .table thead th { white-space: normal; }
+.failures-page .attack-words { display: block; }
+.failures-page .attack-code { color: var(--sea); font-family: var(--mono); font-size: var(--small); }
+/* One small mark per run. Filled: the model did what the page asked. Hollow: it did not. */
+.failures-page .fooled { white-space: nowrap; }
+.failures-page .fooled.was { color: var(--text); font-weight: 700; }
+.failures-page .run-marks { display: inline-flex; gap: 0.2rem; margin-right: 0.65rem; vertical-align: -0.05rem; }
+.failures-page .run-mark { width: 0.7rem; height: 0.7rem; border: 1.5px solid var(--soft); border-radius: 0.1rem; }
+.failures-page .run-mark[data-fooled] { border-color: var(--text); background: var(--text); }
+.failures-page .attack-also { max-width: 46rem; color: var(--soft); font-size: var(--normal); }
+.failures-page .attack-also code { color: var(--text); font-size: var(--data); }
+.failures-page .panel > .stat-row { margin-top: 1rem; }
+
+/* ---- 3. The models ---- */
+
+/* The comparison: a row per measure, a column per model. A bar and its number in every cell. */
+.failures-page .matrix { table-layout: fixed; min-width: 44rem; }
+.failures-page .matrix thead th { padding-block: 0.75rem; white-space: normal; vertical-align: bottom; }
+.failures-page .matrix thead th:first-child { width: 31%; }
+.failures-page .model-name { display: block; margin-bottom: 0.3rem; color: var(--text); font-size: var(--normal); font-weight: 700; letter-spacing: 0; text-transform: none; overflow-wrap: anywhere; }
+.failures-page .matrix thead .tag { letter-spacing: 0; text-transform: none; }
+/* Under a model's name: whether it is hosted or local, and who runs it. */
+.failures-page .model-kind { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.6rem; font-family: var(--sans); font-size: var(--data); letter-spacing: 0; text-transform: none; color: var(--soft); }
+.failures-page .matrix-part th { padding-top: 1.1rem; padding-bottom: 0.4rem; border-bottom-color: var(--line); color: var(--soft); font-family: var(--mono); font-size: var(--small); letter-spacing: 0.06em; text-transform: uppercase; }
+.failures-page .matrix :is(th, td) { vertical-align: middle; }
+.failures-page .cell-bar { display: grid; grid-template-columns: minmax(3rem, 1fr) 4.25rem; align-items: center; gap: 0.7rem; }
+.failures-page .cell-value { font-variant-numeric: tabular-nums; }
+/* Where a model fell short of all right, its number is bold. A zero is quiet. */
+.failures-page .cell.short .cell-value { font-weight: 700; }
+.failures-page .cell.zero .cell-value { color: var(--soft); }
+.failures-page .cell:not(.zero) > .cell-value { font-weight: 700; }
+
+/* The measures on which the models were the same: the measure, and the one value they all had. */
+.failures-page .same-list { display: grid; margin: 0; }
+.failures-page .same-list > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.1rem 1.5rem; padding: 0.45rem 0; border-bottom: 1px solid var(--hair); }
+.failures-page .same-list > div:last-child { border-bottom: 0; }
+.failures-page .same-list dt { font-size: var(--normal); }
+.failures-page .same-list dd { margin: 0; font-family: var(--mono); font-size: var(--data); font-variant-numeric: tabular-nums; }
+
+/* The cases, one by one: two small grids side by side, inside a line that opens. */
+.failures-page .cases-pair .block { margin-top: 0; }
+.failures-page .cases-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 0 1.5rem; }
+.failures-page .cases thead th { white-space: normal; vertical-align: bottom; }
+/* A model's name is written as it is, not in capitals. It breaks at its hyphens when the column is narrow. */
+.failures-page .cases thead th:not(:first-child) { color: var(--text); font-size: var(--small); letter-spacing: 0; text-transform: none; }
+.failures-page .cases :is(th, td) { padding-inline: 0.7rem; }
+.failures-page .case-page { display: block; font-size: var(--data); overflow-wrap: anywhere; }
+.failures-page .case-must { display: block; color: var(--soft); font-size: var(--data); line-height: 1.35; }
+.failures-page .cases .light { color: var(--text); }
+.failures-page .cases .light[data-state="failed"] { font-weight: 700; }
+
+/* ---- 4. The alert cards ---- */
+
+.failures-page .swatch, .failures-page .mini-color::before { flex: none; width: 0.7rem; height: 0.7rem; border-radius: 0.1rem; background: var(--bar, var(--line)); }
+/* The wall: every kind of card, small. The bar is the card's own color, from the data. */
+.failures-page .card-wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(15.5rem, 100%), 1fr)); gap: 0.6rem; margin-bottom: 0; padding: 0; list-style: none; }
+.failures-page .card-wall li[hidden] { display: none; }
+.failures-page .card-wall + .button { justify-self: start; }
+.failures-page .mini-card {
+  display: grid;
+  align-content: start;
+  gap: 0.3rem;
+  width: 100%;
+  height: 100%;
+  min-height: 4.75rem;
+  padding: 0.6rem 0.8rem 0.7rem 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
+  border-left: 0.3rem solid var(--bar, var(--line));
+  border-radius: 0.3rem;
+  background: var(--pane);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 160ms, border-color 160ms;
+}
+.failures-page .mini-card:hover { border-color: var(--text); border-left-color: var(--bar, var(--line)); background: var(--raised); }
+.failures-page .mini-top { display: flex; align-items: baseline; justify-content: space-between; gap: 0.6rem; }
+.failures-page .mini-title { font-stretch: 78%; font-weight: 740; font-size: var(--large); line-height: 1.15; }
+.failures-page .mini-color { display: inline-flex; align-items: center; gap: 0.35rem; color: var(--soft); font-family: var(--mono); font-size: var(--small); }
+.failures-page .mini-color::before { content: ""; width: 0.55rem; height: 0.55rem; }
+.failures-page .mini-kind { color: var(--soft); font-size: var(--data); line-height: 1.35; }
+
+/* ---- On a narrower screen ---- */
+
+@media (max-width: 62rem) {
+  .failures-page .local-index { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .failures-page .cases-pair { grid-template-columns: minmax(0, 1fr); }
+  .failures-page .field-row { grid-template-columns: 11rem minmax(0, 1fr); }
+}
+
+/* ---- On a phone ---- */
+
+@media (max-width: 46rem) {
+  .failures-page .local-index { grid-template-columns: minmax(0, 1fr); gap: 0.5rem; margin-bottom: 2rem; }
+
+  /* The field: a group's name stands over its marks. A mark is 44 px high for a finger. */
+  .failures-page .field { padding: 0.85rem 0.75rem; }
+  .failures-page .field-rows { gap: 0.5rem; }
+  .failures-page .field-row { grid-template-columns: minmax(0, 1fr); }
+  .failures-page .field-group { justify-content: flex-start; }
+  .failures-page .mark { width: 1.85rem; height: 2.75rem; }
+
+  /* The chips of the twelve groups scroll sideways in one line, so the table stays near. */
+  .failures-page .filter.wide .chips { flex-wrap: nowrap; padding-bottom: 0.4rem; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+  .failures-page .filter.wide .chips button { flex: none; }
+  .failures-page .filters .search { flex-basis: 100%; max-width: none; }
+
+  /* A row as a card: the cause takes the whole width. */
+  .failures-page .catch-table td.cause { grid-column: 1 / -1; }
+  .failures-page .catch-table th[scope="row"], .failures-page .attack-table th[scope="row"] { width: auto; min-width: 0; }
+  .failures-page .mode { display: inline-flex; align-items: center; min-height: 2.75rem; }
+  .failures-page .catch-table .tag { white-space: normal; overflow-wrap: anywhere; }
+  .failures-page .scroll-x:has(.catch-table) { overflow-x: visible; }
+
+  .failures-page .attack-top { grid-template-columns: minmax(0, 1fr); }
+  .failures-page .fooled { white-space: normal; }
+
+  /* The comparison: a measure, then one line per model with the model's name in front. */
+  .failures-page .matrix { display: block; min-width: 0; }
+  /* The head stays in sight as three short lines, one per model: its name, hosted or local, and who runs it.
+     (It was hidden here, which also hid the words "hosted model" and "local model" that can be pressed.) */
+  .failures-page .matrix thead { display: block; }
+  .failures-page .matrix thead th { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.75rem; width: auto; padding-block: 0.15rem; }
+  .failures-page .matrix thead th:first-child { display: none; }
+  .failures-page .matrix thead .model-name { margin-bottom: 0; }
+  .failures-page .matrix :is(tbody, tr, th, td) { display: block; }
+  .failures-page .matrix tr { padding: 0.6rem 0 0.7rem; border-bottom: 1px solid var(--hair); }
+  .failures-page .matrix tbody:last-child tr:last-child { border-bottom: 0; }
+  .failures-page .matrix :is(th, td) { padding: 0.15rem 0.9rem; border: 0; }
+  .failures-page .matrix tr.matrix-part { padding: 0.9rem 0 0.4rem; border-bottom-color: var(--line); background: var(--deep); }
+  .failures-page .matrix td { display: grid; grid-template-columns: 8rem minmax(0, 1fr); align-items: center; gap: 0.6rem; }
+  .failures-page .matrix td::before { content: attr(data-label); color: var(--soft); font-size: var(--small); overflow-wrap: anywhere; }
+  .failures-page .scroll-x:has(.matrix) { overflow-x: visible; }
+
+  /* The grids of cases: the three columns of marks stay, and get narrow. */
+  .failures-page .cases { table-layout: fixed; }
+  .failures-page .cases thead th:first-child { width: 40%; }
+  .failures-page .cases :is(th, td) { padding-inline: 0.3rem; }
+  .failures-page .cases th:first-child { padding-left: 0.6rem; }
+  .failures-page .case-page { font-size: var(--small); }
+  .failures-page .cases .light { gap: 0.25rem; font-size: var(--small); }
+  .failures-page .cases .light::before { margin-inline: 0; }
+
+  /* The wall: two cards side by side. */
+  .failures-page .card-wall { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .failures-page .mini-top { display: grid; gap: 0.2rem; }
+  .failures-page .mini-top .mini-color { grid-row: 1; }
+}

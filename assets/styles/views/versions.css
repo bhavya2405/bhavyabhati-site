@@ -1,0 +1,305 @@
+/* The view "versions". Every rule here starts with .v-versions so it cannot touch another view.
+
+   CSS ideas used here, in plain words:
+   - color-mix(in srgb, var(--green) 14%, transparent) is the named color with less of it: a
+     faint green. No new color is made up.
+   - display: grid with grid-auto-flow: column puts the children side by side in columns of one
+     width. The points of the line are such columns.
+   - ::before and ::after draw an extra piece that is not in the page's text: here the line
+     between two points. */
+
+/* The answer: the word "Version" is quieter than the number. */
+.v-versions .figure-word { font-size: 0.5em; font-weight: 600; color: var(--soft); letter-spacing: 0; }
+.v-versions .answer-words { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.15rem 0.9rem; }
+
+/* A state: a small mark with a shape, and a word. */
+.v-versions .state { display: inline-flex; align-items: center; gap: 0.45rem; font-weight: 700; white-space: nowrap; }
+.v-versions .state-mark { width: 0.7rem; height: 0.7rem; flex: none; border: 2px solid currentColor; border-radius: 50%; }
+.v-versions .state[data-state="live"] { color: var(--green); }
+.v-versions .state[data-state="live"] .state-mark { background: currentColor; }
+.v-versions .state[data-state="earlier"] { color: var(--soft); font-weight: 400; }
+.v-versions .state[data-state="earlier"] .state-mark { display: none; }
+.v-versions .state[data-state="checking"] { color: var(--blue); }
+.v-versions .state[data-state="checking"] .state-mark { border-style: dashed; }
+.v-versions .state[data-state="waiting"] { color: var(--amber); }
+/* Stopped is a square. Grey is never text, so the word is in the soft text color. */
+.v-versions .state[data-state="stopped"] { color: var(--soft); }
+.v-versions .state[data-state="stopped"] .state-mark { border-color: var(--grey); border-radius: 0.1rem; }
+
+/* The line of points, on its own band. Each point is a column: its mark on the line, then its
+   name, state and facts. Time runs to the right. */
+.v-versions .points {
+  --mark: 1.25rem;
+  --lead: 3rem;
+  --top: 1.5rem;
+  position: relative;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 24rem);
+  margin: 0 0 1.75rem;
+  padding: var(--top) 1rem 1.25rem var(--lead);
+  border: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
+  background: var(--room);
+  list-style: none;
+}
+/* The line comes in from the left: there were versions before this scene. */
+.v-versions .points::before {
+  content: "";
+  position: absolute;
+  top: calc(var(--top) + var(--mark) / 2 - 1px);
+  left: 0;
+  width: var(--lead);
+  height: 2px;
+  background: linear-gradient(to right, transparent, var(--line));
+}
+.v-versions .point { position: relative; padding: calc(var(--mark) + 0.9rem) 1.25rem 0 0; }
+/* The line from this point to the next one. Dashed toward a spec that is not published. */
+.v-versions .point[data-next]::after {
+  content: "";
+  position: absolute;
+  top: calc(var(--mark) / 2 - 1px);
+  left: calc(var(--mark) / 2);
+  right: calc(var(--mark) / -2);
+  border-top: 2px solid var(--line);
+}
+.v-versions .point[data-next="open"]::after { border-top-style: dashed; }
+
+.v-versions .mark {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  width: var(--mark);
+  height: var(--mark);
+  border: 2px solid var(--text);
+  border-radius: 50%;
+  background: var(--text);
+}
+/* Live now: a green round point with a ring. */
+.v-versions .point[data-state="live"] .mark { border-color: var(--green); background: var(--green); outline: 2px solid var(--green); outline-offset: 3px; }
+/* Not published: hollow. The ground shows through. */
+/* Being checked is a dashed ring, waiting is a whole ring, stopped is a square: three shapes, not only three colors. */
+.v-versions .point[data-state="checking"] .mark { border-color: var(--blue); border-style: dashed; background: var(--room); }
+.v-versions .point[data-state="waiting"] .mark { border-color: var(--amber); background: var(--room); }
+.v-versions .point[data-state="stopped"] .mark { border-color: var(--grey); border-radius: 0.15rem; background: var(--room); }
+
+/* What moved the line on to this version: a small sign in the middle of the line before it.
+   A person's sign is round and orchid, the system's is square and blue. */
+.v-versions .via {
+  position: absolute;
+  z-index: 1;
+  top: calc(var(--mark) / 2);
+  left: calc(-50% + var(--mark) / 2);
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.15rem 0.65rem;
+  border: 1.5px solid var(--line);
+  border-radius: 0.2rem;
+  background: var(--room);
+  color: var(--text);
+  font-size: var(--data);
+  white-space: nowrap;
+}
+.v-versions .via[data-by="person"] { border-color: var(--orchid); border-radius: 1.1rem; color: var(--orchid); }
+
+.v-versions .point-name { font-stretch: 78%; font-weight: 740; font-size: 1.75rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.v-versions .point-word { font-size: var(--normal); font-weight: 500; color: var(--soft); }
+.v-versions .point[data-state="earlier"] .point-name { color: var(--soft); }
+.v-versions .point-state { margin-top: 0.15rem; font-size: var(--normal); }
+.v-versions .facts { margin: 0.5rem 0 0; padding: 0; list-style: none; color: var(--soft); font-size: var(--data); line-height: 1.45; }
+.v-versions .facts li:first-child { font-family: var(--mono); font-size: var(--small); color: var(--text); }
+.v-versions .facts code { font-size: var(--small); }
+
+/* What changed: the short list for a person on the left, the diff on the right. */
+.v-versions .changes { display: grid; grid-template-columns: 19rem minmax(0, 1fr); gap: 1.5rem 2rem; align-items: start; }
+.v-versions .changes h3:not(:first-child) { margin-top: 1.5rem; }
+.v-versions .changes h3 { margin-bottom: 0.6rem; font-size: var(--normal); font-stretch: 100%; font-weight: 600; letter-spacing: 0; color: var(--soft); }
+
+.v-versions .differences { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.v-versions .difference { display: grid; grid-template-columns: 1.6rem minmax(0, 1fr); gap: 0.6rem; align-items: start; padding: 0.6rem 0; border-bottom: 1px solid var(--line); }
+.v-versions .difference .sign { display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border: 1.5px solid currentColor; font-family: var(--mono); font-weight: 700; line-height: 1; }
+.v-versions .difference[data-kind="added"] .sign { color: var(--green); }
+.v-versions .difference[data-kind="removed"] .sign { color: var(--red); }
+.v-versions .difference-name { display: block; font-size: var(--normal); font-weight: 700; overflow-wrap: anywhere; }
+.v-versions .difference[data-kind="added"] .difference-name { color: var(--green); }
+.v-versions .difference[data-kind="removed"] .difference-name { color: var(--red); text-decoration: line-through 1.5px; }
+.v-versions .difference-words { display: block; color: var(--soft); font-size: var(--data); }
+
+/* The counts: one bar cut by the shares of removed, added and unchanged lines. */
+.v-versions .shares { display: flex; gap: 2px; height: 0.6rem; }
+.v-versions .share { min-width: 3px; }
+.v-versions .share[data-kind="removed"] { background: var(--red); }
+.v-versions .share[data-kind="added"] { background: var(--green); }
+.v-versions .share[data-kind="same"] { background: color-mix(in srgb, var(--line) 45%, transparent); }
+.v-versions .count-words { display: flex; flex-wrap: wrap; gap: 0.1rem 1rem; margin: 0.45rem 0 0; padding: 0; list-style: none; color: var(--soft); font-size: var(--data); }
+.v-versions .count-words b { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.v-versions .count-words [data-kind="removed"] b { color: var(--red); }
+.v-versions .count-words [data-kind="added"] b { color: var(--green); }
+.v-versions .count-words [data-kind="same"] b { color: var(--text); }
+
+/* The diff: a dark well with a head. */
+.v-versions .diff-frame { min-width: 0; border: 1px solid var(--line); background: var(--deep); }
+.v-versions .diff-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--line); background: var(--room); }
+.v-versions .diff-title { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; font-family: var(--mono); font-size: var(--data); }
+.v-versions .diff-title .icon:first-child { color: var(--line); }
+.v-versions .diff-title .icon { color: var(--soft); }
+.v-versions .tabs { margin: 0; }
+.v-versions .tab { font-size: var(--normal); }
+
+.v-versions .diff { max-height: 31rem; overflow: auto; padding: 0.4rem 0; font-family: var(--mono); font-size: var(--data); line-height: 1.6; }
+.v-versions .row { display: grid; grid-template-columns: 2.1rem 2.1rem 1.5rem minmax(0, 1fr); align-items: baseline; padding-right: 0.75rem; color: var(--soft); }
+.v-versions .row .no { padding-right: 0.45rem; text-align: right; font-size: var(--small); color: color-mix(in srgb, var(--soft) 60%, transparent); font-variant-numeric: tabular-nums; user-select: none; }
+.v-versions .row .sign { text-align: center; font-weight: 700; user-select: none; }
+/* The indent is drawn as space on the left, so a line that wraps keeps its indent. */
+.v-versions .row .text { padding-left: calc(var(--indent) * 1ch); white-space: pre-wrap; overflow-wrap: anywhere; }
+.v-versions .row.added { background: color-mix(in srgb, var(--green) 9%, transparent); color: var(--green); }
+.v-versions .row.removed { background: color-mix(in srgb, var(--red) 10%, transparent); color: var(--red); }
+/* A line that carries a name from the list on the left: marked more strongly. */
+.v-versions .row.strong { font-weight: 700; color: var(--text); }
+.v-versions .row.strong.added { background: color-mix(in srgb, var(--green) 30%, transparent); box-shadow: inset 3px 0 0 var(--green); }
+.v-versions .row.strong.removed { background: color-mix(in srgb, var(--red) 30%, transparent); box-shadow: inset 3px 0 0 var(--red); }
+.v-versions .row.strong.removed .text { text-decoration: line-through 1px; }
+.v-versions .row.strong.added .sign { color: var(--green); }
+.v-versions .row.strong.removed .sign { color: var(--red); }
+
+/* A run of unchanged lines far from a change: one quiet row stands for them. */
+.v-versions .gap { margin: 0.25rem 0; padding: 0.1rem 0.75rem 0.1rem 5.7rem; border-block: 1px dashed color-mix(in srgb, var(--line) 55%, transparent); background: color-mix(in srgb, var(--pane) 55%, transparent); color: var(--soft); font-size: var(--small); }
+.v-versions .diff[data-show="changed"] .row[data-far] { display: none; }
+.v-versions .diff[data-show="whole"] .gap { display: none; }
+
+/* The spec that is written and not published: the same well, with one column of line numbers.
+   A name is quieter than its value. A line that carries a changed name is marked. */
+.v-versions .changes.alone { grid-template-columns: minmax(0, 1fr); }
+.v-versions .draft-title { display: flex; align-items: center; gap: 0.55rem; font-weight: 700; }
+.v-versions .draft-title .state-mark { width: 0.9rem; height: 0.9rem; flex: none; border: 2px dashed var(--blue); border-radius: 50%; }
+.v-versions .draft-title[data-state="waiting"] .state-mark { border-color: var(--amber); border-style: solid; }
+.v-versions .draft-title[data-state="stopped"] .state-mark { border-color: var(--grey); border-style: solid; border-radius: 0.1rem; }
+.v-versions .draft-label { padding: 0.1rem 0.6rem; border: 1.5px dashed var(--soft); font-family: var(--mono); font-size: var(--small); color: var(--text); }
+.v-versions .spec .row { grid-template-columns: 2.1rem 0.9rem minmax(0, 1fr); color: var(--text); }
+.v-versions .spec .row .name { color: var(--soft); }
+.v-versions .spec .row.strong { background: var(--raised); box-shadow: inset 3px 0 0 var(--text); }
+.v-versions .spec .row.strong .name { color: var(--text); }
+
+/* A phone: the list above the diff, the line numbers left out, and the indent drawn at half its width. */
+@media (max-width: 56rem) {
+  .v-versions .changes { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 40rem) {
+  .v-versions .points { --lead: 1.25rem; grid-auto-columns: minmax(0, 1fr); padding-right: 0.5rem; }
+  .v-versions .point { padding-right: 0.6rem; }
+  .v-versions .point-name { font-size: 1.5rem; }
+  .v-versions .facts li:first-child { font-size: var(--small); }
+  /* The sign on the line keeps its icon and drops its words. The answer on top says them. */
+  .v-versions .via { padding: 0.25rem; }
+  .v-versions .via-words { display: none; }
+  .v-versions .diff { font-size: var(--small); }
+  .v-versions .row { grid-template-columns: 1.4rem minmax(0, 1fr); padding-right: 0.5rem; }
+  .v-versions .spec .row { grid-template-columns: 0.9rem minmax(0, 1fr); }
+  .v-versions .row .no { display: none; }
+  .v-versions .row .text { padding-left: calc(var(--indent) * 0.5ch); }
+  .v-versions .gap { padding-left: 1.4rem; }
+  .v-versions .tabs { width: 100%; }
+  .v-versions .tab { flex: 1; padding-inline: 0.4rem; }
+}
+
+/* ---------- Several loops, the change note and the tips (task 004) ---------- */
+
+/* One more state: a spec the API refused. Red is the light for "failed", as a square, with the words. */
+.v-versions .state[data-state="failed"] { color: var(--red); }
+.v-versions .state[data-state="failed"] .state-mark { border-radius: 0.1rem; }
+.v-versions .point[data-state="failed"] .mark { border-color: var(--red); border-radius: 0.15rem; background: var(--room); }
+.v-versions .draft-title[data-state="failed"] .state-mark { border-color: var(--red); border-style: solid; border-radius: 0.1rem; }
+
+/* The tabs that choose which point is opened under the line. A tab says its point and, smaller, its state. */
+.v-versions .versions > .tabs { margin: -0.5rem 0 1rem; }
+.v-versions .detail-word { margin-left: 0.6em; font-family: var(--mono); font-size: var(--small); font-weight: 400; opacity: 0.85; }
+.v-versions .opened { display: grid; gap: 1.5rem; }
+.v-versions .quiet-line { color: var(--soft); font-size: var(--normal); }
+
+/* What the system learned from a change: the first draft against the published spec on the
+   left, the tips on the right. A framed block, so it reads as one thing: the note. */
+.v-versions .learned { border: 1.5px solid var(--line); border-radius: 0.2rem; background: var(--room); }
+.v-versions .learned-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; padding: 0.6rem 1rem; border-bottom: 1px solid var(--line); }
+.v-versions .learned-head .icon { color: var(--line); font-size: var(--large); }
+.v-versions .learned-head h3 { font-size: var(--large); }
+.v-versions .note-id { margin-left: auto; color: var(--soft); font-family: var(--mono); font-size: var(--small); }
+.v-versions .learned-body { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+.v-versions .learned-body > div { min-width: 0; padding: 1rem; }
+.v-versions .learned-body > div + div { border-left: 1px solid var(--line); }
+.v-versions .learned h4 { margin-bottom: 0.6rem; color: var(--soft); font-size: var(--normal); font-stretch: 100%; font-weight: 600; letter-spacing: 0; }
+
+/* One thing the draft got wrong: where, what the draft had (struck through), what was published. */
+.v-versions .compare { display: grid; gap: 0.5rem; margin: 0 0 1rem; padding: 0; list-style: none; }
+.v-versions .compare:empty { display: none; }
+.v-versions .compare li { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: end; gap: 0.2rem 0.6rem; padding: 0.6rem 0.75rem; border: 1px solid var(--line); background: var(--deep); }
+.v-versions .compare-where { grid-column: 1 / -1; color: var(--soft); font-size: var(--small); }
+.v-versions .compare-draft, .v-versions .compare-approved { display: grid; font-family: var(--mono); font-size: var(--normal); overflow-wrap: anywhere; }
+.v-versions .small-word { color: var(--soft); font-family: var(--sans, inherit); font-size: var(--small); }
+.v-versions .compare del { color: var(--red); text-decoration-thickness: 1.5px; }
+.v-versions .compare ins { color: var(--green); font-weight: 700; text-decoration: none; }
+.v-versions .compare-arrow { margin-bottom: 0.25rem; color: var(--soft); }
+.v-versions .who { display: grid; gap: 0.35rem; margin: 0; font-size: var(--normal); }
+.v-versions .who div { display: flex; flex-wrap: wrap; gap: 0 0.6rem; }
+.v-versions .who dt { color: var(--soft); }
+.v-versions .who dd { margin: 0; font-weight: 600; }
+.v-versions .aside { display: flex; gap: 0.5rem; margin-top: 0.9rem; padding-top: 0.75rem; border-top: 1px dashed var(--line); color: var(--soft); font-size: var(--data); }
+.v-versions .aside .icon { margin-top: 0.15em; }
+.v-versions .aside strong { color: var(--text); }
+.v-versions .aside-words { display: inline-block; }
+.v-versions .aside-words::first-letter { text-transform: uppercase; }
+
+/* The tips, to be read: normal text at reading size, each tip on its own line with a small square before it. */
+.v-versions .tips-text { display: grid; gap: 0.35rem; max-width: 40rem; }
+.v-versions .tips-text h4 { margin: 0.4rem 0 0; color: var(--text); font-size: var(--small); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.v-versions .tips-text h4:first-child { margin-top: 0; }
+.v-versions .tips-text ul { display: grid; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
+.v-versions .tips-text li { position: relative; padding-left: 1.1rem; line-height: 1.45; }
+.v-versions .tips-text li::before { content: ""; position: absolute; left: 0; top: 0.55em; width: 0.4rem; height: 0.4rem; border: 1.5px solid var(--line); }
+.v-versions .tips-by { margin-top: 0.9rem; color: var(--soft); font-size: var(--data); }
+.v-versions .tips-cost { font-family: var(--mono); font-size: var(--small); white-space: nowrap; }
+/* Which run got the notes: the green round mark of "done" once a run has them, a grey ring before. */
+.v-versions .tips-given { display: flex; align-items: baseline; gap: 0.55rem; margin-top: 0.75rem; padding: 0.6rem 0.75rem; border: 1px dashed var(--line); color: var(--soft); font-size: var(--normal); }
+.v-versions .tips-given .state-mark { transform: translateY(0.05rem); border-color: var(--grey); }
+.v-versions .tips-given[data-given] { border: 1.5px solid var(--green); color: var(--text); }
+.v-versions .tips-given[data-given] .state-mark { border-color: var(--green); background: var(--green); }
+
+/* A long text behind one line that opens it (<details>). The small arrow turns when it is open. */
+.v-versions .more { margin-top: 0.6rem; }
+.v-versions .more summary { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 2.75rem; padding: 0 0.75rem 0 0.5rem; border: 1px solid var(--line); border-radius: 0.3rem; color: var(--text); font-size: var(--normal); cursor: pointer; list-style: none; }
+.v-versions .more summary::-webkit-details-marker { display: none; }
+.v-versions .more summary:hover { border-color: var(--text); }
+.v-versions .more[open] summary { border-color: var(--text); background: var(--raised); }
+.v-versions .more-arrow { transition: transform 160ms; }
+.v-versions .more[open] .more-arrow { transform: rotate(90deg); }
+.v-versions .more .code { margin-top: 0.5rem; max-height: 20rem; }
+.v-versions .more-role { margin-top: 0.6rem; color: var(--soft); font-family: var(--mono); font-size: var(--small); }
+
+/* A change note with nothing to learn in it: one quiet line under the diff. */
+.v-versions .learned-line { padding-top: 0.9rem; border-top: 1px solid color-mix(in srgb, var(--line) 55%, transparent); color: var(--soft); font-size: var(--normal); }
+.v-versions .learned-line > p { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.6rem; max-width: 52rem; }
+.v-versions .learned-line > p > .icon { margin-top: 0.2em; color: var(--line); }
+.v-versions .learned-line .note-id { margin-left: 0.4em; white-space: nowrap; }
+.v-versions .learned-line strong { color: var(--text); }
+
+@media (max-width: 56rem) {
+  .v-versions .learned-body { grid-template-columns: minmax(0, 1fr); }
+  .v-versions .learned-body > div + div { border-left: 0; border-top: 1px solid var(--line); }
+}
+@media (max-width: 40rem) {
+  /* More than two points do not fit side by side on a phone: the line turns and runs down the left side. */
+  .v-versions .points[data-many] { grid-auto-flow: row; padding: 1rem 0.75rem 1rem 1rem; }
+  .v-versions .points[data-many]::before { display: none; }
+  .v-versions .points[data-many] .point { padding: 0 0 1.25rem calc(var(--mark) + 0.9rem); }
+  .v-versions .points[data-many] .point:last-child { padding-bottom: 0; }
+  .v-versions .points[data-many] .point[data-next]::after { top: calc(var(--mark) / 2); bottom: calc(var(--mark) / -2); left: calc(var(--mark) / 2 - 1px); right: auto; border-top: 0; border-left: 2px solid var(--line); }
+  .v-versions .points[data-many] .point[data-next="open"]::after { border-left-style: dashed; }
+  .v-versions .points[data-many] .via { position: static; transform: none; margin-bottom: 0.3rem; }
+  .v-versions .points[data-many] .via-words { display: inline; }
+  .v-versions .note-id { margin-left: 0; }
+}
+
+/* "Where version N comes from": the recording's own sentence about what it starts after. */
+.v-versions .starts-after { max-width: 46rem; margin-top: 0.5rem; color: var(--soft); font-size: var(--normal); }
+.v-versions .versions > .more { margin-bottom: 1.25rem; }

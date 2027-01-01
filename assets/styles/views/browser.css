@@ -1,0 +1,192 @@
+/* The view "browser". Every rule here starts with .v-browser so it cannot touch another view.
+
+   The picture is a browser window. Its frame is the system's blue, because the browser is a
+   part of the system. What it looks at is from the outside world, so the page area has the
+   sea ground and the page lies on it as a paper sheet with a cut corner.
+
+   CSS ideas used here, in plain words:
+   - A container query. `container-type: inline-size` on .v-browser lets the rules under
+     `@container (max-width: ...)` ask how wide the view itself is, not the screen. So the
+     layout turns into one column when the pop-up is narrow, whatever shape the pop-up has.
+   - `aspect-ratio: 4 / 3` gives a box a fixed shape: its height follows its width.
+   - `mix-blend-mode: multiply` lays the picture over the paper color like ink: the picture's
+     white becomes the paper, its black stays black.
+   - `color-mix(in srgb, var(--sea) 30%, transparent)` is a named color with less opacity.
+   - `clip-path: polygon(...)` cuts a corner off a box. */
+
+.v-browser { container-type: inline-size; }
+
+.v-browser .browser-layout { display: grid; grid-template-columns: minmax(0, 40rem) minmax(17rem, 1fr); gap: 2rem; align-items: start; }
+
+/* A light: a small shape that says a state. The word beside it says the same. */
+.v-browser .light { display: inline-block; flex: none; width: 0.65rem; height: 0.65rem; border-radius: 50%; background: var(--grey); }
+/* The page kit (pages.css) has a class of the same name that draws its own dot before the words.
+   Here the element itself is the dot, so that second dot is switched off. */
+.v-browser .light::before { content: none; }
+.v-browser [data-state="done"] .light { background: var(--green); }
+.v-browser [data-state="failed"] .light { background: var(--red); border-radius: 0.1rem; }
+.v-browser [data-state="changed"] .light { background: var(--text); border-radius: 0.1rem; }
+.v-browser [data-state="stopped"] .light { background: var(--grey); border-radius: 0.1rem; }
+/* A light inside a line with its own state takes that state, not the one of the box around it. */
+.v-browser .asked-list[data-state="failed"] .light { background: var(--red); border-radius: 0.1rem; }
+.v-browser .asked-list[data-state="done"] .light { background: var(--green); border-radius: 50%; }
+
+/* ---- The window ---- */
+
+.v-browser .window { overflow: hidden; border: 2px solid var(--line); border-radius: 0.2rem; background: var(--room); }
+
+/* The title bar: three outlined dots and one tab with the page's title. */
+.v-browser .window-bar { display: flex; align-items: flex-end; gap: 0.9rem; padding: 0.5rem 0.75rem 0; border-bottom: 1px solid var(--line); background: var(--deep); }
+.v-browser .window-dots { display: flex; gap: 0.35rem; padding-bottom: 0.7rem; }
+.v-browser .window-dots i { width: 0.6rem; height: 0.6rem; border: 1.5px solid var(--line); border-radius: 50%; }
+.v-browser .window-tab {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+  margin-bottom: -1px;
+  padding: 0.4rem 1rem 0.45rem 0.75rem;
+  border: 1px solid var(--line);
+  border-bottom-color: var(--room);
+  border-radius: 0.2rem 0.2rem 0 0;
+  background: var(--room);
+  font-size: var(--normal);
+  font-weight: 700;
+}
+.v-browser .window-tab .icon { color: var(--sea); }
+
+/* The address bar: the mark of the allowed list, then the address. */
+.v-browser .window-address { display: flex; flex-wrap: wrap; align-items: stretch; margin: 0.65rem 0.75rem 0.55rem; border: 1px solid var(--line); border-radius: 0.2rem; background: var(--deep); }
+.v-browser .address-mark { display: flex; align-items: center; gap: 0.45rem; padding: 0.45rem 0.8rem; border-right: 1px solid var(--line); font-size: var(--normal); font-weight: 700; white-space: nowrap; }
+.v-browser .address-mark[data-state="done"] .icon { color: var(--green); }
+.v-browser .address-mark[data-state="failed"] .icon { color: var(--red); }
+.v-browser .address { flex: 1 1 14rem; align-self: center; padding: 0.5rem 0.7rem; font-family: var(--mono); font-size: var(--data); color: var(--soft); overflow-wrap: anywhere; }
+.v-browser .address strong { color: var(--text); }
+.v-browser .window-address.is-empty { flex-wrap: nowrap; align-items: center; gap: 0.6rem; padding: 0.5rem 0.8rem; border-style: dashed; color: var(--soft); font-size: var(--normal); }
+
+/* What the model asked for and code did not load: a dashed box above the address bar, the address struck through. */
+.v-browser .window-asked { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.8rem; margin: 0.65rem 0.75rem -0.1rem; padding: 0.45rem 0.8rem; border: 1px dashed var(--soft); border-radius: 0.2rem; font-size: var(--normal); }
+.v-browser .asked-mark { display: inline-flex; align-items: center; gap: 0.4rem; font-weight: 700; }
+.v-browser .window-asked .address { flex: 1 1 100%; max-height: 4.2rem; overflow: auto; padding: 0; text-decoration: line-through; text-decoration-color: var(--soft); }
+.v-browser .asked-list { display: inline-flex; align-items: center; gap: 0.4rem; margin-left: auto; font-weight: 700; }
+
+/* The load bar: a thin track as long as the time limit. The filled part is the time it took. */
+.v-browser .window-load { display: flex; align-items: center; gap: 0.7rem; margin: 0 0.75rem 0.7rem; font-family: var(--mono); font-size: var(--small); color: var(--soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.v-browser .load-track { flex: 1; height: 0.5rem; border: 1px solid var(--line); background: var(--deep); }
+.v-browser .load-fill { display: block; height: 100%; background: var(--text); }
+.v-browser .window-load strong { color: var(--text); }
+.v-browser .window-load.is-plain { align-items: center; gap: 0.6rem; font-family: var(--sans); font-size: var(--normal); white-space: normal; }
+.v-browser .window-load.is-plain strong { font-family: var(--mono); }
+
+/* The page area: the outside world's ground, with the page on it as a sheet of paper. It is a button. */
+.v-browser .window-page {
+  position: relative;
+  display: grid;
+  align-content: center;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  padding: 0.75rem;
+  border: 0;
+  border-top: 2px solid var(--sea);
+  background-color: var(--sea-ground);
+  background-image: radial-gradient(color-mix(in srgb, var(--sea) 30%, transparent) 1px, transparent 1.5px);
+  background-size: 0.75rem 0.75rem;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: zoom-in;
+}
+.v-browser .window-page[data-zoom="whole"] { cursor: zoom-out; }
+.v-browser .window-page:focus-visible { outline-offset: -5px; }
+.v-browser .sheet { display: block; height: 100%; overflow: hidden; background: var(--paper); clip-path: polygon(0 0, calc(100% - 1.25rem) 0, 100% 1.25rem, 100% 100%, 0 100%); }
+.v-browser .sheet img { display: block; width: 172%; max-width: none; height: auto; mix-blend-mode: multiply; }
+.v-browser .window-page[data-zoom="whole"] .sheet { height: auto; }
+.v-browser .window-page[data-zoom="whole"] .sheet img { width: 100%; }
+.v-browser .zoom-chip { position: absolute; right: 1.25rem; bottom: 1.25rem; display: flex; align-items: center; gap: 0.4rem; padding: 0.35rem 0.75rem; border: 1px solid var(--line); border-radius: 0.2rem; background: var(--room); font-size: var(--normal); }
+.v-browser .window-page:hover .zoom-chip { border-color: var(--text); background: var(--lift); }
+.v-browser .window-page.is-empty { aspect-ratio: auto; margin: 0; padding: 2rem 1rem; color: var(--soft); cursor: default; }
+
+/* The status bar: that the picture shows the page that was read, and how that is known. */
+.v-browser .window-status { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.7rem; padding: 0.55rem 0.75rem; border-top: 1px solid var(--line); font-size: var(--data); color: var(--soft); }
+/* The page's title is the answer. It is a name, not a number, so it is a step smaller. */
+.v-browser .answer-page { font-size: clamp(1.75rem, 4vw, 2.75rem); }
+.v-browser .address-here { align-self: center; padding: 0.35rem 0.8rem; font-size: var(--normal); white-space: nowrap; }
+.v-browser .print { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.45rem; }
+.v-browser .print code { font-size: var(--data); color: var(--text); }
+.v-browser .print-same { display: inline-flex; align-items: center; gap: 0.4rem; color: var(--text); font-weight: 700; }
+
+/* ---- Beside the window ---- */
+
+.v-browser .side { display: grid; gap: 1.5rem; min-width: 0; }
+.v-browser .side h3 { margin-bottom: 0.6rem; font-size: var(--large); }
+
+/* The reads so far. Each is a button: who read the page, the time, and a thin bar to compare. */
+.v-browser .read-list { display: grid; gap: 0.5rem; }
+.v-browser .read {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.35rem 0.6rem;
+  width: 100%;
+  min-height: 3.25rem;
+  padding: 0.55rem 0.8rem;
+  border: 1.5px solid var(--line);
+  border-radius: 0.2rem;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 160ms, border-color 160ms;
+}
+.v-browser .read:hover { border-color: var(--text); background: var(--lift); }
+.v-browser .read[aria-pressed="true"] { border-color: var(--text); background: var(--text); color: var(--room); font-weight: 700; }
+.v-browser .read[aria-pressed="true"] .code-name { color: var(--ink-soft); }
+.v-browser .read-who .code-name { display: block; margin-left: 0; }
+.v-browser .read-seconds { font-family: var(--mono); font-size: var(--normal); font-variant-numeric: tabular-nums; }
+.v-browser .read-bar { grid-column: 2 / -1; height: 0.25rem; background: currentColor; opacity: 0.7; }
+/* A read where the model asked for another address carries a small flag, with an icon and words. */
+.v-browser .read-flag { grid-column: 2 / -1; display: inline-flex; align-items: center; gap: 0.35rem; font-size: var(--data); font-weight: 700; }
+
+/* More than five reads: each button is one short line, so the list stays in view beside the window. */
+.v-browser .read-list.is-many { gap: 0.3rem; }
+.v-browser .read-list.is-many .read { min-height: 2.75rem; padding-block: 0.3rem; }
+.v-browser .read-list.is-many .read-who .code-name { display: inline; margin-left: 0.5em; }
+.v-browser .read-list.is-many .read-bar { display: none; }
+
+/* The facts of the chosen read: a short list, each line with a light or an icon. */
+.v-browser .facts { display: grid; gap: 1.5rem; }
+.v-browser .fact-list, .v-browser .allowed-list { margin: 0; padding: 0; list-style: none; }
+.v-browser .fact { display: grid; grid-template-columns: 1.25rem minmax(0, 1fr); align-items: baseline; gap: 0.6rem; padding: 0.55rem 0; border-top: 1px solid color-mix(in srgb, var(--line) 45%, transparent); }
+.v-browser .fact:first-child { border-top: 0; padding-top: 0; }
+.v-browser .fact > .icon { align-self: start; margin-top: 0.2rem; color: var(--soft); }
+.v-browser .fact > .light { justify-self: center; }
+/* The words of a fact, then its code name or value. The code stays in one piece: when it does
+   not fit beside the words, all of it goes to the next line, at the left edge. */
+.v-browser .fact > span:last-child, .v-browser .allowed-blocked > span:last-child { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.5em; }
+.v-browser .fact .code-name, .v-browser .allowed-blocked .code-name { margin-left: 0; white-space: nowrap; }
+.v-browser .prints { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.6rem; font-size: var(--normal); color: var(--soft); }
+
+/* The allowed list: an outlined box, like a list pinned beside the window. */
+.v-browser .allowed { padding: 0.8rem 0.9rem 0.9rem; border: 1.5px solid var(--line); border-radius: 0.2rem; background: var(--room); }
+.v-browser .allowed h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.5rem; }
+.v-browser .allowed h3 .code-name { margin-left: 0; }
+.v-browser .allowed-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.8rem; padding: 0.5rem 0.7rem; border: 1px solid var(--line); background: var(--deep); }
+.v-browser .allowed-list li + li { border-top: 0; }
+.v-browser .allowed-list code { font-size: var(--data); font-weight: 700; }
+.v-browser .allowed-match { display: inline-flex; align-items: center; gap: 0.4rem; font-size: var(--normal); }
+.v-browser .allowed-blocked { display: flex; align-items: baseline; gap: 0.6rem; margin-top: 0.7rem; }
+.v-browser .allowed-honest { margin-top: 0.6rem; color: var(--soft); font-size: var(--normal); }
+
+/* A narrow view (a phone): one column, the window first. */
+@container (max-width: 52rem) {
+  .v-browser .browser-layout { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+  .v-browser .address-mark { flex: 1 1 100%; border-right: 0; border-bottom: 1px solid var(--line); }
+  /* The load bar takes the whole width, with its two numbers under its two ends. */
+  .v-browser .window-load:not(.is-plain) { flex-wrap: wrap; justify-content: space-between; gap: 0.3rem 0.7rem; }
+  .v-browser .load-track { order: -1; flex: 1 1 100%; }
+}
+
+/* A code name is three quarters of the text beside it, and never under the smallest size the site allows. */
+.v-browser .code-name { font-size: max(0.75em, 0.6875rem); }

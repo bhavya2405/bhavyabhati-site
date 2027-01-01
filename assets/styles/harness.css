@@ -1,0 +1,215 @@
+/* The harness page: the rows around the chain (task 010). Script: assets/scripts/harness.js.
+   The chain, the time chart and the opened box are in chain.css. The header and the footer
+   are in header.css.
+
+   The rows, top to bottom, always in this order: the title, the six situations, the line,
+   the chain, the time chart, the opened box, the whole system. A thin mini player stays under the header
+   once the chain is out of the window.
+   A row keeps its place and its height while a recording plays, so nothing on the page moves.
+
+   CSS ideas used here, in plain words:
+   - `min-height` on a row that can be empty (the line's evidence, a situation's own controls)
+     keeps the rows under it where they are.
+   - `text-wrap: balance` breaks a short text into rows of about the same length.
+   - `scroll-margin-top` leaves room for the header, which stays at the top, when the page
+     moves to a row. */
+
+/* The header and, once the chain has left the window, the mini player cover the top of the
+   window. Whatever the page scrolls to stops below both. */
+html { scroll-padding-top: 7.25rem; }
+
+.harness { display: grid; gap: 1.1rem; max-width: 84rem; margin: 0 auto; padding: 0 clamp(0.9rem, 2.6vw, 2rem) 4rem; }
+.harness > * { min-width: 0; margin: 0; }
+.harness > section, .harness > nav { scroll-margin-top: 0.5rem; }
+
+/* ---- The title and one sentence. ---- */
+.harness-head { display: grid; gap: 0.5rem; padding-top: clamp(1rem, 3vh, 1.75rem); }
+.harness-head h1 { font-size: clamp(1.75rem, 3.6vw, 2.75rem); line-height: 1; text-wrap: balance; }
+.harness-head p { max-width: 52rem; color: var(--soft); font-size: var(--normal); line-height: 1.4; }
+.harness-head p strong { color: var(--text); font-weight: 640; }
+
+/* ---- The six situations, and the row for a situation's own controls. ---- */
+.situations { display: grid; gap: 0.45rem; }
+.situations ol { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+.situations li { display: grid; min-width: 0; }
+/* A situation button is a control: filled and round. A step of the chain is an outlined box. */
+.situation {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: start;
+  gap: 0.1rem 0.5rem;
+  min-width: 0;
+  padding: 0.6rem 0.75rem 0.65rem;
+  border: 0;
+  border-radius: 0.8rem;
+  background: var(--raised);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 160ms;
+}
+.situation:hover { background: var(--lift); }
+.situation-number { grid-row: 1 / span 2; align-self: start; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border: 1px solid var(--line); border-radius: 50%; font-family: var(--mono); font-size: var(--small); line-height: 1; color: var(--soft); }
+.situation strong { font-stretch: 78%; font-weight: 740; font-size: var(--normal); line-height: 1.1; text-wrap: balance; }
+.situation-does { grid-column: 2; font-size: var(--small); line-height: 1.25; color: var(--soft); }
+.situation[aria-pressed="true"] { background: var(--text); color: var(--room); }
+.situation[aria-pressed="true"] .situation-number { border-color: var(--room); background: var(--room); color: var(--text); font-weight: 700; }
+.situation[aria-pressed="true"] .situation-does { color: var(--ink-soft); }
+.situation-own { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; min-height: 2.5rem; }
+.situation-own-label { font-family: var(--mono); font-size: var(--small); letter-spacing: 0.06em; text-transform: uppercase; color: var(--soft); }
+.situation-own-button { display: inline-flex; align-items: center; gap: 0.45rem; min-height: 2.25rem; padding: 0.2rem 0.75rem; font-size: var(--normal); }
+.situation-own-button .icon { width: 0.9rem; height: 0.9rem; color: var(--soft); }
+/* A button a situation hides until its ending stays hidden. */
+.situation-own-button[hidden] { display: none; }
+
+/* ---- The line: what is happening now, and the visitor's buttons. ---- */
+.now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
+  min-height: 6.25rem;
+  padding: 0.7rem 0.95rem;
+  border: 2px solid var(--line);
+  border-radius: 0.2rem;
+  background: var(--pane);
+}
+/* The sentence keeps a readable width. Where the buttons do not fit beside it, they go under it. */
+.now-said { flex: 1 1 24rem; display: grid; gap: 0.35rem; min-width: 0; }
+.now-line { max-width: 52rem; font-size: var(--large); font-weight: 560; line-height: 1.3; text-wrap: balance; }
+.now-line:focus { outline: none; }
+.now-evidence:empty { display: none; }
+.now-evidence { display: grid; gap: 0.25rem; min-width: 0; }
+.now-actions { flex: 0 1 auto; display: grid; justify-items: end; gap: 0.3rem; min-width: 0; margin-left: auto; }
+.now-actions:empty { display: none; }
+.now-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
+.now-buttons .button { min-height: 2.75rem; padding: 0.4rem 1.15rem; font-size: var(--normal); }
+.now-buttons .quiet-button { min-height: 2.75rem; }
+.now-note { max-width: 26rem; font-size: var(--small); line-height: 1.35; color: var(--soft); text-align: right; }
+/* A button that has just appeared takes no press for a moment (harness.js, ARM_MS). */
+[data-arming] { cursor: default; }
+.now-controls { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; min-height: 2.25rem; padding-top: 0.45rem; border-top: 1px solid color-mix(in srgb, var(--line) 40%, transparent); font-family: var(--mono); font-size: var(--small); color: var(--soft); }
+.now-status { letter-spacing: 0.06em; text-transform: uppercase; }
+.now-clock { margin-right: auto; font-variant-numeric: tabular-nums; color: var(--text); }
+.now-controls .quiet-button { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; min-height: 2.25rem; padding: 0.15rem 0.7rem; font-family: var(--sans); font-size: var(--normal); }
+.now-controls .quiet-button[hidden] { display: none; }
+.now-controls .icon { width: 0.9rem; height: 0.9rem; }
+
+/* One large number with a few words, at a situation's ending. */
+.figure-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.6rem; color: var(--soft); font-size: var(--normal); }
+.figure-line > strong { color: var(--text); font-stretch: 78%; font-weight: 740; font-size: 2.25rem; line-height: 1; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+
+/* ---- The chain's row: which recording this is, the Legend button in its corner, then the
+   chain right under them, and the time chart. ---- */
+.loop { display: grid; gap: 0.6rem; }
+.loop-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.3rem 1rem; }
+.chain-recording { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.85rem; min-height: 1.75rem; margin: 0; font-family: var(--mono); font-size: var(--small); color: var(--soft); }
+.chain-recording-word { display: inline-flex; align-items: center; gap: 0.35rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text); }
+.chain-recording .icon { width: 0.95rem; height: 0.95rem; }
+.chain-recording-name { padding: 0.05rem 0.35rem; border: 1px solid var(--line); border-radius: 0.15rem; color: var(--text); }
+.chain-model code { color: var(--text); }
+/* A scripted model is named as one: the word stands in a frame. */
+.chain-model[data-scripted="true"] .chain-model-kind { padding: 0.05rem 0.35rem; border: 1px solid var(--soft); border-radius: 0.15rem; color: var(--text); }
+.chain-about { display: inline-flex; align-items: center; gap: 0.3rem; min-height: 1.75rem; padding: 0 0.1rem; border: 0; background: none; color: var(--text); font: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; cursor: pointer; }
+.chain-about:hover { text-decoration-thickness: 2px; }
+/* Room over the chain for "one of", and for a marker where the loop stopped. */
+.loop .chain-frame { padding-top: 1.15rem; }
+.about-note { max-width: 44rem; line-height: 1.5; }
+.about-when { font-family: var(--mono); font-size: var(--data); color: var(--soft); }
+.about-note + .about-when, .about-when + .about-doors { margin-top: 0.9rem; }
+.about-value { font-family: var(--mono); font-size: var(--small); font-weight: 400; }
+
+/* ---- The replay's buttons, beside the line and in the mini player. ---- */
+.player-play { display: inline-flex; align-items: center; gap: 0.4rem; min-width: 5.4rem; }
+/* The four speeds: one row of small buttons, the one in use filled. */
+.player-speeds { display: inline-flex; border: 1px solid var(--line); border-radius: 0.3rem; overflow: hidden; }
+.player-speed { min-width: 2.6rem; min-height: 2.25rem; padding: 0 0.45rem; border: 0; border-left: 1px solid var(--line); background: transparent; color: var(--soft); font: inherit; font-family: var(--mono); font-size: var(--small); cursor: pointer; }
+.player-speed:first-child { border-left: 0; }
+.player-speed:hover { color: var(--text); background: var(--raised); }
+.player-speed[aria-pressed="true"] { background: var(--text); color: var(--room); font-weight: 700; }
+.player-speed:focus-visible { outline-offset: -3px; }
+
+/* ---- The mini player: a thin bar under the header, while the chain is out of the window. ---- */
+.mini {
+  position: fixed;
+  top: 3.5rem;
+  left: 0;
+  right: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  padding: 0.2rem clamp(0.9rem, 2.6vw, 2rem);
+  border-bottom: 1.5px solid var(--line);
+  background: var(--pane);
+  font-family: var(--mono);
+  font-size: var(--small);
+}
+.mini[hidden] { display: none; }
+.mini .quiet-button { min-height: 2.25rem; padding: 0.1rem 0.7rem; font-family: var(--sans); font-size: var(--normal); }
+.mini .icon { width: 0.9rem; height: 0.9rem; }
+/* The step that runs now. It is a button: a press leads back up to the chain. */
+.mini-step { flex: 0 1 auto; min-width: 0; min-height: 2.25rem; padding: 0 0.3rem; border: 0; background: none; color: var(--text); font: inherit; font-family: var(--sans); font-stretch: 84%; font-weight: 640; font-size: var(--normal); line-height: 1.15; text-align: left; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; cursor: pointer; }
+.mini-step:hover { text-decoration-thickness: 2px; }
+/* The run's time, as one bar that fills. Its length follows the time chart's shortened time line. */
+.mini-track { flex: 1 1 6rem; position: relative; min-width: 3rem; height: 0.5rem; border: 1px solid var(--line); border-radius: 0.25rem; overflow: hidden; }
+.mini-fill { position: absolute; inset: 0 auto 0 0; width: calc(var(--share, 0) * 100%); background: var(--text); }
+.mini-time { flex: none; font-variant-numeric: tabular-nums; color: var(--soft); white-space: nowrap; }
+
+/* ---- The whole system: eight blocks, and every part a small card inside its block. ----
+   The same language as the chain, only smaller: a block's shape says where it belongs, and a
+   colour is a state and nothing else. */
+.whole { display: grid; gap: 0.6rem; padding-top: 1.1rem; border-top: 2px solid color-mix(in srgb, var(--line) 50%, transparent); }
+.whole > * { min-width: 0; margin: 0; }
+.whole-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 0.2rem 1.5rem; }
+.whole-head h2 { font-size: 1.5rem; text-wrap: balance; }
+.whole-head h2:focus { outline: none; }
+.whole-head p { grid-column: 1; color: var(--soft); font-size: var(--small); }
+.whole-do { grid-column: 2; grid-row: 1 / span 2; }
+.whole-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
+.whole-actions .button { min-height: 2.5rem; padding: 0.3rem 1rem; font-size: var(--normal); }
+.whole-chart-name { padding-top: 0.5rem; font-family: var(--mono); font-stretch: 100%; font-size: var(--small); font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--soft); }
+
+/* The picture itself (the blocks, the cards, the lines) is in system-blocks.css: the page "How it
+   is built" draws the same one. */
+
+/* A part's pop-up: what it does, where it runs, how it stands in this recording, its record. */
+.card-facts { margin-top: 0.25rem; }
+.card-limits { display: flex; flex-wrap: wrap; gap: 0.2rem 1.25rem; }
+.card-limits strong { color: var(--text); font-variant-numeric: tabular-nums; }
+.sheet .level2-notes, .card-doors { margin-top: 1.1rem; }
+.sheet .level2-notes h3, .card-doors h3 { margin: 0 0 0.45rem; font-family: var(--mono); font-stretch: 100%; font-size: var(--small); font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--soft); }
+.card-doors a.step-open { text-decoration: none; }
+
+@media (max-width: 34rem) {
+  .mini { flex-wrap: wrap; gap: 0.3rem 0.5rem; }
+  .mini-step { flex: 1 1 100%; order: -1; }
+}
+
+/* ---- A narrower window. The six situations stay one row down to a small tablet. ---- */
+@media (max-width: 62rem) {
+  .situation { grid-template-columns: minmax(0, 1fr); padding: 0.5rem 0.6rem 0.55rem; }
+  .situation-number { grid-row: auto; width: 1.3rem; height: 1.3rem; font-size: var(--small); }
+  .situation-does { grid-column: 1; }
+  /* Ten boxes share a narrower row: a box's name and result are set one size down. */
+  .chain-box-name { font-size: var(--normal); }
+  .chain[data-size="large"] .chain-box-result { font-size: var(--small); }
+  .chain { --gap: 0.8rem; }
+  .chain-box { padding-inline: 0.4rem; }
+}
+@media (max-width: 46rem) {
+  .situations ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .situation { min-height: 2.75rem; }
+  .now { min-height: 0; }
+  .now-actions { justify-items: start; margin-left: 0; }
+  .now-buttons { justify-content: flex-start; }
+  .now-note { text-align: left; }
+  .now-controls .quiet-button, .situation-own-button { min-height: 2.75rem; }
+  .whole-head { grid-template-columns: minmax(0, 1fr); }
+  .whole-do { grid-column: 1; grid-row: auto; }
+  .whole-actions { justify-content: flex-start; }
+  .whole-actions .button { min-height: 2.75rem; }
+  .player-speed { min-height: 2.75rem; }
+}
