@@ -17,7 +17,8 @@
 // page with that box or part already open. Escape closes the panel. On a phone the header is
 // the letters BRB and one "Menu" button, which opens both projects' lists in one sheet.
 //
-// The footer is the end of every page: a darker band with a line on top. Short columns of
+// The footer is the end of every page: a darker band with a line on top, as wide as the
+// window. Its content stands in the page's own column (`alignFooter`): short columns of
 // links (each project's pages, the site's own pages, LinkedIn and GitHub) and one line about
 // where this site is. This script adds it at the end of <body>. Its links are the same
 // entries as the header's main columns, so a page is named once.
@@ -38,6 +39,8 @@
 // - "pointerenter" and "pointerleave" tell that a mouse has come onto an element or left it.
 //   A finger on a touch screen sends them too, so the script asks which one it was.
 // - "focusout" tells that the keyboard has left an element. `relatedTarget` is where it went.
+// - `element.style.setProperty("--name", value)` sets a custom property on one element. The
+//   stylesheet reads it with var(--name). So the script measures, and the stylesheet lays out.
 
 import { el } from "./dom.js";
 import { icon } from "./icons.js";
@@ -332,8 +335,30 @@ function drawFooter() {
   );
 }
 
+// The footer's band is as wide as the window. Its content lines up with the page's content:
+// the same left edge and the same right edge as the column above it (the owner's fix after
+// task 014). Pages have columns of different widths (the home page, a page of the kit, a
+// reading page, the two pages that play), so this does not guess: it measures where the page's
+// <main> keeps its content, and hands the two distances to the stylesheet as --foot-left and
+// --foot-right (header.css uses them as the footer's side paddings). It measures again when
+// the window or the page's column changes its width.
+function alignFooter(footer) {
+  const main = document.querySelector("main");
+  if (!main) return;
+  const align = () => {
+    const [column, band, style] = [main.getBoundingClientRect(), footer.getBoundingClientRect(), getComputedStyle(main)];
+    footer.style.setProperty("--foot-left", `${Math.max(0, column.left + parseFloat(style.paddingLeft) - band.left)}px`);
+    footer.style.setProperty("--foot-right", `${Math.max(0, band.right - column.right + parseFloat(style.paddingRight))}px`);
+  };
+  align();
+  new ResizeObserver(align).observe(main);
+  addEventListener("resize", align);
+}
+
 const header = document.querySelector("[data-header]");
 if (header) {
   drawHeader(header);
-  document.body.append(drawFooter());
+  const footer = drawFooter();
+  document.body.append(footer);
+  alignFooter(footer);
 }

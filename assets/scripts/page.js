@@ -16,22 +16,26 @@ import { icon } from "./icons.js";
 
 // Where a number comes from: a quiet line that opens. `file` is a path inside data/, as
 // getJson() takes it ("harness/project.json"). It is shown as "data/harness/project.json"
-// and links to the file. `task`, `date` and `note` are optional.
-export function source({ file, task, date, note }) {
+// and links to the file. `task`, `date` and `note` are optional. `more` is one more small
+// line under the list ("Code repository: link coming soon.").
+export function source({ file, task, date, note, more }) {
   const rows = [
     file ? [el("dt", { text: "file" }), el("dd", {}, el("a", { href: dataUrl(file), text: `data/${file}` }))] : null,
     task ? [el("dt", { text: "task" }), el("dd", { text: String(task) })] : null,
     date ? [el("dt", { text: "date" }), el("dd", { text: String(date) })] : null,
     note ? [el("dt", { text: "note" }), el("dd", { text: note })] : null,
   ];
-  return el("details", { class: "source" }, el("summary", { text: "Where this comes from" }), el("dl", { class: "kv" }, rows));
+  return el("details", { class: "source" }, el("summary", { text: "Where this comes from" }), el("div", { class: "source-body" }, el("dl", { class: "kv" }, rows), more ? el("p", { class: "source-more", text: more }) : null));
 }
 
 // One large figure with what it means in a few words. `value` is already written the way it
 // should show (use count(), dollars() or seconds() from dom.js). `source` is what
 // source() takes, or nothing. `big: true` is for the one number of a screen.
+// (A `source` that is already built, by source(), is used as it is. Building one from it a
+// second time gave an empty box: that was the home page's bug, fixed after task 014.)
 export function stat({ value, meaning, source: from = null, big = false }) {
-  return el("div", { class: big ? "stat big" : "stat" }, el("strong", { text: value }), el("span", { text: meaning }), from ? source(from) : null);
+  const built = from instanceof Element ? from : from ? source(from) : null;
+  return el("div", { class: big ? "stat big" : "stat" }, el("strong", { text: value }), el("span", { text: meaning }), built);
 }
 
 // A state light with its word. `state` is done, waiting, failed, working, quiet or stopped.
