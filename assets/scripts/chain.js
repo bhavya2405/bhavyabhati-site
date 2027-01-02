@@ -52,13 +52,20 @@
 //   attribute, so the look and the meaning cannot disagree.
 // - An <svg> with `preserveAspectRatio="none"` stretches to its box. The return line is one,
 //   so its dashes can move while the loop goes back.
-// - A ResizeObserver calls a function whenever an element changes size.
+// - A ResizeObserver calls a function whenever an element changes size (`whenResized` in dom.js).
+//
+// On a phone the chain keeps its arrangement (task 014d): one row, left to right, with its
+// branch and its return line. To fit, a box says less there: who did it, its state's mark and
+// a short name (SHORT_NAMES below, the one list of them). Nothing is lost by that: one line
+// right under the chain says the full name and the result of one box. That is the box the
+// visitor pressed, or else the one that works or waits now, or else the one that changed last. The
+// stylesheet shows the short names and that line only in a narrow frame (chain.css).
 //
 // Every symbol explains itself (task 012). A symbol carries its words in `data-tip`, and
 // tips.js shows them when a mouse rests on the symbol or the keyboard reaches its box. The
 // same words are in one small panel behind the Legend button (`legendButton`).
 
-import { el } from "./dom.js";
+import { el, whenResized } from "./dom.js";
 import { icon } from "./icons.js";
 import "./tips.js";
 
@@ -85,6 +92,74 @@ export const LOOKS = {
   input: { mark: "file-text", tip: "What the run is given: its input" },
   apart: { mark: "minus", tip: "Not part of one run on its own: a stage of the loop" },
 };
+
+// The short names: what a box is called where its row is too narrow for its name (a phone).
+// One list, for the two chains, for the steps inside an opened box, and for the rows of the
+// time charts. A name that is not in the list is shortened by `shortOf`.
+export const SHORT_NAMES = {
+  // The heal loop's ten boxes.
+  "Docs page": "Docs",
+  Detect: "Detect",
+  "Agent writes": "Agent",
+  "Code checks": "Checks",
+  "API test": "Test",
+  Decide: "Decide",
+  // "Review" is too wide for the branch's narrow column in a browser's own font, so it is "You".
+  "Your review": "You",
+  Published: "Live",
+  "No action": "No action",
+  "Alert sent": "Alert",
+  // The spec-rl chain.
+  "Tips in memory?": "Memory?",
+  "Local model writes": "Writes",
+  "Code grades": "Grades",
+  "Sonnet writes tips": "Sonnet",
+  "Tips saved": "Saved",
+  // The steps of one run of the agent.
+  "The model asks for the page": "Asks",
+  "A browser reads the page": "Reads",
+  "Code fetches the page": "Fetches",
+  "The model writes the spec": "Writes",
+  "The model answers": "Answers",
+  "Code checks the spec": "Checks",
+  "Code accepts the spec": "Accepts",
+  "Code refuses the spec": "Refuses",
+  "Code sends the spec back": "Sent back",
+  "Code asks it to look again": "Look again",
+  "A rule of mine checks it": "My rule",
+  "Code notes a security event": "Security",
+  "The hosted model writes tips": "Tips",
+  // The steps of the repair routine.
+  "Is another loop running?": "Running?",
+  "Open a loop in the run log": "Open",
+  "Read the page, compare fingerprints": "Compare",
+  "Did a person already answer?": "Answered?",
+  "The rules choose": "Rules",
+  "Check again, then publish": "Publish",
+  "Publish the person's spec": "Publish",
+  "Record the rejection": "Reject",
+  "Send the card": "Card",
+  "The routine waits": "Waits",
+  "The docs page changes": "Changes",
+  "The answer arrives": "Answer",
+  "The version is written": "Version",
+  "The loop ends": "Ends",
+  "A card arrives": "Card",
+  // The eight groups of the whole system, for the rows of their time chart.
+  "Docs site and API": "Docs, API",
+  "The heal loop": "Heal loop",
+  "The agent": "Agent",
+  "The proof": "Proof",
+};
+// A short name for any other name: without the one who does it ("The model", "Code"), its
+// first two words.
+export const shortOf = (name) => {
+  if (SHORT_NAMES[name]) return SHORT_NAMES[name];
+  const words = String(name).replace(/^(The hosted model|The model|A browser|Code|The|A) /, "").split(" ").slice(0, 2).join(" ").replace(/[,:.]$/, "");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
+// What the line under a narrow chain says while no box has anything to say yet.
+const PRESS_A_BOX = "Press a box for its full name and its result.";
 
 // Where a thing belongs, by its shape.
 export const SHAPES = { world: "the outside world", system: "the system", people: "the people" };
@@ -159,10 +234,12 @@ export function drawChain({ name, boxes, branch = [], returns = null, under = nu
       // The top edge: who did it on the left, the state's mark on the right. Then the name, then the result.
       el("span", { class: "chain-box-top" }, who, mark),
       el("strong", { class: "chain-box-name", text: box.name }),
+      // The short name, for a narrow frame. A screen reader reads the full name, which stays in the page.
+      el("span", { class: "chain-box-short", "aria-hidden": "true", text: shortOf(box.name) }),
       el("span", { class: "chain-box-result" }, state, words, more),
     );
     if (onPress) button.addEventListener("click", () => onPress(box.id, button));
-    made[box.id] = { button, who, mark, words, more, state, shown: null };
+    made[box.id] = { button, who, mark, words, more, state, shown: null, name: box.name, last: null };
     return button;
   };
 
@@ -216,6 +293,25 @@ export function drawChain({ name, boxes, branch = [], returns = null, under = nu
   const marker = el("span", { class: "chain-stop", hidden: true });
   let markerShown = null;
 
+  // The line under a narrow chain: the full name and the result of one box. Which one: the
+  // box that is pressed, or else the one that works now or waits for a person, or else the
+  // one that changed last.
+  const said = el("p", { class: "chain-said", "aria-hidden": "true" }, el("span", { class: "chain-said-hint", text: PRESS_A_BOX }));
+  let newest = null; // the box whose look changed last
+  let chosen = null; // the box that is pressed
+  let saidKey = null;
+  const tell = () => {
+    const inState = (state) => Object.keys(made).find((id) => made[id].last?.state === state);
+    const id = [chosen, inState("working"), inState("waiting"), newest].find((one) => one && made[one]?.last) ?? null;
+    const box = id ? made[id] : null;
+    const key = box ? `${id}|${box.shown}` : "";
+    if (key === saidKey) return;
+    saidKey = key;
+    if (!box) return said.replaceChildren(el("span", { class: "chain-said-hint", text: PRESS_A_BOX }));
+    const { state, words, who, count } = box.last;
+    said.replaceChildren(who ? whoMark(who) : "", el("strong", { text: box.name }), state === "none" ? el("span", { class: "chain-said-words", text: words || STATES.none.words }) : stateMark(state, words), count ? stateMark(count.state, count.words) : "");
+  };
+
   const paint = (id, { state = "none", words = null, who = null, count = null, mono = false, look = null } = {}) => {
     const box = made[id];
     const reached = state !== "none";
@@ -224,6 +320,9 @@ export function drawChain({ name, boxes, branch = [], returns = null, under = nu
     const key = `${state}|${words}|${who}|${count?.words ?? ""}|${mono}|${shape}`;
     if (!box || box.shown === key) return;
     box.shown = key;
+    // For the line under a narrow chain: what this box says now, and that it changed last.
+    box.last = { state, words: words && words !== STATES[state].words ? words : reached ? STATES[state].words : (words ?? ""), who: (reached || shape === "input") && who ? who : null, count, lit: reached || Boolean(shape) };
+    if (box.last.lit) newest = id;
     box.button.dataset.state = state;
     box.button.dataset.look = shape ?? "";
     box.mark.replaceChildren(icon(shape ? LOOKS[shape].mark : STATES[state].mark));
@@ -241,12 +340,12 @@ export function drawChain({ name, boxes, branch = [], returns = null, under = nu
   };
 
   // The frame is what the stylesheet measures: a narrow frame folds the chain (chain.css).
-  const root = el("div", { class: "chain-frame" }, row);
+  const root = el("div", { class: "chain-frame" }, row, said);
   // The return line's two legs reach up to the boxes it joins. The boxes stand in the middle of
   // a row that is as tall as the branch, so the script measures how far up that is (--rise).
   if (back) {
     const rise = () => back.style.setProperty("--rise", `${Math.max(0, back.getBoundingClientRect().top - made[returns.to].button.getBoundingClientRect().bottom)}px`);
-    new ResizeObserver(rise).observe(row);
+    whenResized(row, rise);
   }
 
   return {
@@ -254,6 +353,9 @@ export function drawChain({ name, boxes, branch = [], returns = null, under = nu
     // Show every box's state. A box that is left out is not reached.
     show(states, { retry = false, stopped = null } = {}) {
       for (const id of Object.keys(made)) paint(id, states[id]);
+      // A recording that starts again has no newest box any more.
+      if (newest && !made[newest].last.lit) newest = null;
+      tell();
       if (back) back.dataset.used = String(retry);
       const key = stopped ? `${stopped.box}|${stopped.words}|${stopped.over}` : null;
       if (key === markerShown) return;
@@ -267,6 +369,8 @@ export function drawChain({ name, boxes, branch = [], returns = null, under = nu
     // Mark the one box that is opened. null marks none.
     select(id) {
       for (const [own, box] of Object.entries(made)) if (onPress) box.button.setAttribute("aria-pressed", String(own === id));
+      chosen = id ?? null;
+      tell();
     },
     button: (id) => made[id]?.button ?? null,
   };

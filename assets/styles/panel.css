@@ -303,7 +303,8 @@
   .inside-badge { width: 2.25rem; height: 2.25rem; }
   .inside-badge .icon { width: 1.2rem; height: 1.2rem; }
   .inside[data-world="world"] .inside-badge { --cut: 0.5rem; }
-  .inside-name { white-space: nowrap; }
+  /* The name may take two rows (task 014d): kept on one row, a long one ran under the buttons. */
+  .inside-name { overflow-wrap: anywhere; }
   .inside-place { min-width: 0; padding: 0 0.15rem; }
   .inside-pips { display: none; }
   .inside-count { font-size: var(--small); white-space: nowrap; }
@@ -311,6 +312,14 @@
   .inside-close { margin-left: 0.25rem; padding: 0; }
   .inside-close-word { display: none; }
   .inside-line { margin: 0.6rem 0 1rem; }
+  /* A finger needs 44 px, also for a quiet line of text that leads somewhere (task 014d). */
+  .inside :is([data-opens], [data-walk]) { min-height: 2.75rem; }
+  /* And for a plain link, also one inside a sentence: the name of a data file at the foot of a
+     sheet, an address in a trace. Padding above and below a word in a line of text makes what
+     can be pressed higher and moves nothing: the height of a line does not follow the padding
+     of the words in it. A link with a class of its own (a record's button, a way out) has its
+     own height. The same holds in an opened box, which is a sheet on a phone. */
+  :is(.inside, .level2) a:not([class]) { padding-block: 1rem; }
 
   /* The two controls are one under the other, each as wide as the screen. Each opens its
      block right under itself, so the pieces go back to their order in the page. */
@@ -323,4 +332,70 @@
 
 @media (prefers-reduced-motion: reduce) {
   .inside[open]::backdrop, .inside[data-closing]::backdrop { animation: none; }
+}
+
+/* ---- Level 2 on a phone: the opened box is a sheet over the whole screen (task 014d). ----
+
+   The look of an opened box is in chain.css. On a phone everything that opens is a sheet that
+   covers the screen, and these rules make the opened box one too. They are in this file
+   because this is where the sheets are, and both pages with an opened box load this file
+   after chain.css. level2.js adds what is not a look: the phone's back button, the keyboard,
+   and the word "Close" on the button that says "Back to the chain" on a laptop.
+
+   CSS ideas used here, in plain words:
+   - position: fixed with inset: 0 pins a box to the four edges of the window, over the page.
+     The element itself stays where it is in the page.
+   - z-index says what lies over what. 50 is over the header (40) and the mini player (30), and
+     under the small box of a word that was pressed (60). A pop-up opened from here is a
+     <dialog>, which the browser always draws over everything else.
+   - :has() looks inside. `html:has(.level2:not([hidden]))` is the page while a box is open:
+     the page behind the sheet does not scroll then. */
+@media (max-width: 46rem) {
+  html:has(.level2:not([hidden])) { overflow: hidden; }
+  .level2, .level2[data-belongs] {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    align-content: start; /* the pieces keep their own height, also where they do not fill the screen */
+    padding: 0 0.8rem 1.5rem;
+    border-width: 4px 0 0;
+    border-style: solid;
+    border-radius: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
+  }
+  /* The head stays at the top while the rest scrolls under it: the name on the left, Close on
+     the right, as on every other sheet. */
+  .level2 .level2-head {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    grid-template-columns: minmax(0, 1fr) auto;
+    margin: 0 -0.8rem;
+    padding: 0.5rem 0.8rem 0.6rem;
+    border-bottom: 1px solid var(--line);
+    background: var(--pane);
+  }
+  .level2 .level2-back { grid-column: 2; grid-row: 1 / span 3; align-self: start; justify-self: end; min-height: 2.75rem; }
+  .level2 .level2-name { font-size: 1.5rem; overflow-wrap: anywhere; }
+  /* Anything to press is at least 44 px high: a run's button, and a row of the small time
+     chart. A bar stays thin. What can be pressed around it is as high as its row: an empty
+     ::after laid over the bar, which is not drawn and takes the press. */
+  .level2 .level2-run { min-height: 2.75rem; }
+  .level2 .timechart-row, .level2 .timechart-name { min-height: 2.75rem; }
+  .level2 .timechart-bar::after { content: ""; position: absolute; top: -0.95rem; bottom: -0.95rem; left: 0; right: 0; }
+
+  /* A sheet without the walk through the parts has room for the word beside the cross.
+     (`dialog.sheet`, not `.sheet`: the page's own <body> has the class "sheet" too.) */
+  dialog.sheet .inside-close { padding: 0 0.6rem 0 0.75rem; }
+  dialog.sheet .inside-close-word { display: inline; }
+  /* A sheet with no line under its head: what it holds does not touch the head. */
+  dialog.sheet .sheet-body:first-child { margin-top: 0.75rem; }
+}
+/* A very narrow phone: the word "parts" between the two arrows gives its room to the part's
+   name. Each arrow still says where it goes, to a screen reader and in its own label. */
+@media (max-width: 24rem) {
+  .inside-place { display: none; }
 }

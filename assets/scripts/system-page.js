@@ -20,6 +20,11 @@
 //   - "Where it all runs": the laptop with what runs on it and the few things outside it, how
 //     each piece is started, the keys' names, and the known limits
 //
+// On a phone held upright the picture keeps its arrangement and a card is a small tile (task
+// 014d, system-blocks.js). A tile is too small to press, so a press on a group opens a sheet
+// with the group's parts by name, and a press on a part in that list chooses it: the sheet
+// closes, the picture shows the part's lines, and its facts open under the picture as on a laptop.
+//
 // Every word about a part comes from the data. This file adds only what the data does not
 // have: which parts are ready-made software, and which part says more about a known limit.
 //
@@ -39,7 +44,7 @@
 // - A regular expression (`new RegExp(...)`) finds words in a text, like Python's `re` module.
 
 import { SHAPES } from "./chain.js";
-import { count, dataUrl, el, getJson, markReady, showProblem } from "./dom.js";
+import { count, dataUrl, el, getJson, markReady, showProblem, whenResized } from "./dom.js";
 import { icon } from "./icons.js";
 import { disclosure, searchBox, source, tag } from "./page.js";
 import { openPicture } from "./sheet.js";
@@ -164,7 +169,10 @@ async function draw() {
   const state = { chosen: null, words: "" };
 
   // ---- The picture: the same one as on "Watch it run", standing still. ----
-  const blocks = drawSystem(system, { onPress: (id) => choose(state.chosen === id ? null : id), still: true });
+  // A press on a card chooses its part, and a second press clears the choice. A press on a part
+  // in the list of a group's sheet (`listed`, on a phone) only ever chooses: the keyboard then
+  // goes to the facts, because the list it was on has closed.
+  const blocks = drawSystem(system, { onPress: (id, button, listed) => (listed ? choose(id, { focus: true }) : choose(state.chosen === id ? null : id)), still: true });
   const picture = blocks.root.querySelector(".sys-picture");
   blocks.root.id = "map";
   const wires = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -341,9 +349,11 @@ async function draw() {
     picture.dataset.chosen = String(Boolean(chosen) && !finding);
     picture.dataset.finding = String(finding);
     drawWires();
-    if (finding) status.textContent = found ? `${partsWord(found)} for "${state.words}". Press one to see what it talks to.` : `No part for "${state.words}".`;
+    // On a phone a part is a small tile, and its group is the thing to press.
+    const byGroup = blocks.tiles() ? "Press a group to see its parts by name." : null;
+    if (finding) status.textContent = found ? `${partsWord(found)} for "${state.words}". ${byGroup ?? "Press one to see what it talks to."}` : `No part for "${state.words}".`;
     else if (chosen) status.textContent = `${shortName(chosen.name)} talks to ${partsWord(out.length)}. ${talkToIt(into.length)}. Its facts are under the picture.`;
-    else status.textContent = `${count(parts.length)} parts in ${count(blocks.count.blocks)} groups. Press a part to see what it does and what it talks to.`;
+    else status.textContent = `${count(parts.length)} parts in ${count(blocks.count.blocks)} groups. ${byGroup ?? "Press a part to see what it does and what it talks to."}`;
   }
 
   // ---- The lines of the chosen part. A solid line goes to a part it talks to. A dashed line
@@ -422,7 +432,7 @@ async function draw() {
   paint();
   // The lines depend on where the cards are, so they are drawn again when the picture changes its
   // size, and once more when the fonts have loaded and the words have their final widths.
-  new ResizeObserver(drawWires).observe(picture);
+  whenResized(picture, drawWires);
   document.fonts?.ready.then(drawWires);
 
   // ---- An address that names a place on this page (see "the hash" at the top of this file).

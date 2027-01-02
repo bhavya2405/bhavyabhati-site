@@ -80,6 +80,7 @@ import { drawLevel2 } from "./level2.js";
 import { makeNextStep } from "./next-step.js";
 import { makePlayer } from "./player.js";
 import { BOXES, CHANGES, apart, barsOf, chainAt, loadPlay, memoryAt, passes, silentRows, stepsInside, tipsIn, traceFile } from "./spec-rl-runs.js";
+import { openSheet } from "./sheet.js";
 import { editWords, openAbout, openFields, openMemory, openPage, openRuns, openTips, pageName, readNote } from "./spec-rl-sheets.js";
 import { plainTerms } from "./terms.js";
 import { drawTimeChart } from "./timechart.js";
@@ -119,6 +120,11 @@ const WORDS = {
   tips: "tips",
   changes: "Which change of this page plays",
   change: { first: "The first change", next: "The next change", alone: "The same change, no memory" },
+  // The same three, where the row is as narrow as a phone.
+  changeShort: { first: "First change", next: "Next change", alone: "No memory" },
+  // On a phone the picker is one small row: the page on screen, and the way to all of them.
+  allPages: (pages) => `All ${count(pages)} pages`,
+  pagesSheet: "The pages",
   changeTip: { first: "The memory is empty", next: "The memory has tips", alone: "A recorded run of the same change with no tips" },
   own: "Which recorded run plays",
   ownShort: "Which run",
@@ -275,7 +281,8 @@ async function draw() {
   // Which change plays: the first, the next, or (quieter) the same change with no memory.
   const changePicks = CHANGES.map((one, index) => {
     const number = one === "alone" ? null : el("span", { class: "change-pick-number", "aria-hidden": "true", text: count(index + 1) });
-    const pick = el("button", { type: "button", class: "quiet-button scenario-own-button change-pick", "aria-pressed": "false", "data-change": one, "data-tip": WORDS.changeTip[one] }, number, el("span", { text: WORDS.change[one] }));
+    // Two spellings of the name: the stylesheet shows the short one on a phone, and a screen reader reads the full one.
+    const pick = el("button", { type: "button", class: "quiet-button scenario-own-button change-pick", "aria-pressed": "false", "data-change": one, "data-tip": WORDS.changeTip[one] }, number, el("span", { class: "change-pick-name", text: WORDS.change[one] }), el("span", { class: "change-pick-short", "aria-hidden": "true", text: WORDS.changeShort[one] }));
     pick.addEventListener("click", () => choose(page.page, { change: one, wanted: repeat, autoplay: true, byPress: true }));
     return pick;
   });
@@ -287,11 +294,28 @@ async function draw() {
   const where = el("span", { class: "pages-where" });
   const played = new Set(); // the ids of the pages whose two changes were played to their end
   const seen = new Set(); // "page id:change" of every change played to its end
+  const pagesList = el("ol", {}, picks.map((button) => el("li", {}, button)));
+  // On a phone the 18 pages do not fit over the chain, so the picker is one small row there:
+  // the page on screen, and one button that opens all of them as a full-screen sheet (task
+  // 014d). The stylesheet shows these two only on a phone. The list of pages itself is moved
+  // into the sheet while it is open, and back when it closes, so a page is one button at
+  // every size.
+  const pagesNow = el("strong", { class: "pages-now" });
+  const allButton = el("button", { type: "button", class: "quiet-button pages-all", "aria-haspopup": "dialog" }, el("span", { text: WORDS.allPages(pages.length) }), icon("maximize-2"));
+  let pagesSheet = null;
+  const putPagesBack = () => {
+    if (pagesList.parentElement !== pagesNav) pagesNav.insertBefore(pagesList, own);
+    pagesSheet = null;
+  };
+  allButton.addEventListener("click", () => {
+    pagesSheet = openSheet({ icon: "file-text", name: WORDS.pagesSheet, zone: "world", question: WORDS.pages(pages.length), line: WORDS.marks(repeatsEach), opener: allButton, source: "data/spec-rl/notes_pages.json", body: el("div", { class: "pages pages-in-sheet" }, pagesList) });
+    pagesSheet.dialog.addEventListener("close", putPagesBack, { once: true });
+  });
   const pagesNav = el(
     "nav",
     { class: "pages", id: "pages", "aria-label": WORDS.pages(pages.length) },
-    el("p", { class: "pages-key" }, el("strong", { text: WORDS.pages(pages.length) }), where, el("span", { class: "pages-key-marks" }, el("span", { text: WORDS.marks(repeatsEach) }), stateMark("done", WORDS.passed), stateMark("failed", WORDS.notPassed))),
-    el("ol", {}, picks.map((button) => el("li", {}, button))),
+    el("p", { class: "pages-key" }, el("strong", { class: "pages-key-name", text: WORDS.pages(pages.length) }), pagesNow, where, allButton, el("span", { class: "pages-key-marks" }, el("span", { text: WORDS.marks(repeatsEach) }), stateMark("done", WORDS.passed), stateMark("failed", WORDS.notPassed))),
+    pagesList,
     own,
   );
 
@@ -834,7 +858,12 @@ async function draw() {
   async function choose(id, { change: wantedChange = "first", wanted = null, autoplay = false, ended = false, byPress = false } = {}) {
     const mine = ++turn;
     running = false;
+    // A page picked in the phone's sheet of all pages: the sheet closes, and the list goes back to its place.
+    const openPages = pagesSheet;
+    putPagesBack();
+    openPages?.close();
     page = pages.find((one) => one.page === id) ?? pages[0];
+    pagesNow.textContent = pageName(page);
     change = CHANGES.includes(wantedChange) ? wantedChange : "first";
     repeat = page.repeats.some((one) => one.repeat === Number(wanted)) ? Number(wanted) : page.repeats[0].repeat;
     play = null;

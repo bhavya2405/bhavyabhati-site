@@ -220,25 +220,47 @@ button.chain-box:hover { --ground: var(--pane); }
 .chain[data-size="small"] .chain-box-name { font-size: var(--normal); }
 .chain[data-size="small"] .chain-box-result { font-size: var(--small); }
 
-/* A narrow chain (a phone): the boxes stand under each other, and each arrow points down. */
+/* The short name of a box, and the line under the chain that says one box in full: both are
+   for a narrow frame only (below). */
+.chain-box-short, .chain-said, .timechart-name-short { display: none; }
+
+/* A narrow chain (a phone, task 014d): the same arrangement. One row, left to right, with its
+   branch and its return line. What changes is how much a box says: who did it, its state's
+   mark and a short name (chain.js, SHORT_NAMES). The full name and the result of one box
+   stand in one line right under the chain (`.chain-said`): the box that is pressed, or the
+   one that works now, or the one that changed last. A screen reader still gets every box's
+   full name and result: they are moved out of sight here, not taken out of the page. */
 @container (max-width: 40rem) {
-  .chain, .chain[data-size="small"] { grid-template-columns: minmax(0, 1fr); }
-  .chain-cell { grid-column: 1 / -1; }
-  .chain-cell + .chain-cell { margin-top: 0.5rem; }
-  .chain-cell + .chain-cell::before { top: auto; bottom: calc(100% + 0.15rem); right: auto; left: 1.2rem; width: 1.5px; height: 0.75rem; }
-  .chain-cell[data-into="working"]::before { width: 2.5px; height: 0.75rem; margin: 0; background: var(--blue); }
-  .chain-cell + .chain-cell::after { top: auto; bottom: calc(100% + 0.1rem); right: auto; left: calc(1.2rem - 0.17rem); transform: rotate(135deg); margin: 0; }
-  .chain-box, .chain-branch .chain-box, .chain[data-size="small"] .chain-box { min-height: 0; grid-template-rows: auto; }
-  .chain-branch { padding-left: 0.6rem; }
-  .chain-branch-note { position: static; }
-  .chain-stop { position: static; justify-self: start; border-right: 0; border-left: 2px solid var(--red); padding: 0 0.2rem 0 0.35rem; white-space: normal; }
-  .chain-return { grid-column: 1 / -1 !important; margin: 0.3rem 0 0; min-height: 0; padding: 0.3rem 0.5rem; border: 1.5px dashed color-mix(in srgb, var(--line) 70%, transparent); border-radius: 0.5rem; }
-  .chain-return:not([data-used="false"]) { border-style: solid; border-color: var(--text); }
-  .chain-return-line, .chain-return-head { display: none; }
-  .chain-return-words { background: none; }
-  /* The thing under the chain is as wide as the chain, and its joining lines are not drawn. */
-  .chain-under { grid-column: 1 / -1 !important; margin-top: 0.6rem; }
-  .chain-under .memory-leg { display: none; }
+  .chain { --gap: 0.25rem; row-gap: 0.3rem; }
+  /* The gap is too small for an arrow's head: a short line joins two boxes, left to right. */
+  .chain-cell + .chain-cell::after { display: none; }
+  .chain-box, .chain-branch .chain-box, .chain[data-size="small"] .chain-box { grid-template-rows: auto minmax(0, 1fr); justify-items: center; gap: 0.2rem; min-height: 3.15rem; padding: 0.25rem 0.1rem 0.3rem; text-align: center; }
+  .chain-box[data-state="blocked"], .chain[data-size="small"] .chain-box[data-state="blocked"] { padding: calc(0.25rem - 2.5px) 0 calc(0.3rem - 2.5px); }
+  .chain-box-top { justify-content: center; gap: 0.15rem; width: 100%; }
+  .chain-box[data-belongs="world"] .chain-box-top { padding-right: 0.3rem; }
+  .chain-box-who:empty { display: none; }
+  .chain-box-top .who { width: 1rem; height: 1rem; }
+  .chain-box-top .who .icon { width: 0.6rem; height: 0.6rem; }
+  .chain-box-mark { margin-left: 0; }
+  .chain-box-mark .icon { width: 0.85rem; height: 0.85rem; }
+  .chain-box-name, .chain-box-result { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .chain-box-short { display: block; max-width: 100%; font-stretch: 75%; font-weight: 740; font-size: var(--small); line-height: 1.05; letter-spacing: -0.01em; }
+  .chain-box[data-belongs="people"] { border-radius: 0.7rem; padding-inline: 0; }
+  .chain-box[data-belongs="world"] { --cut: 0.45rem; }
+  .chain-branch { gap: 0.25rem; padding-left: 0.1rem; border-left-width: 1px; }
+  .chain-branch-note { left: 0.2rem; white-space: nowrap; }
+  .chain-stop { right: auto; left: 50%; }
+  .chain-return { min-height: 1.7rem; line-height: 1.15; }
+  .chain-return-words { gap: 0.25rem; padding: 0 0.2rem; text-align: center; }
+  /* The steps inside an opened box: rows of about five, each with its short name. */
+  .chain[data-size="small"] { --gap: 0.25rem; grid-template-columns: repeat(auto-fill, minmax(4rem, 1fr)); row-gap: 0.5rem; }
+  /* The one line under the chain. It keeps room for two rows, so nothing under it moves. */
+  .chain-said { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem 0.5rem; min-height: 2.6rem; margin: 0.45rem 0 0; padding: 0.3rem 0.5rem; border-left: 2px solid var(--line); background: var(--pane); font-size: var(--normal); line-height: 1.25; color: var(--text); }
+  .chain-said strong { font-stretch: 78%; font-weight: 740; font-size: var(--large); line-height: 1.1; }
+  .chain-said .who { width: 1.15rem; height: 1.15rem; }
+  .chain-said .who .icon { width: 0.7rem; height: 0.7rem; }
+  .chain-said .state-mark { font-family: var(--sans); font-size: var(--normal); }
+  .chain-said-words, .chain-said-hint { color: var(--soft); }
 }
 
 /* ---- The time chart (timechart.js). An axis along the top, one row per box, and each bar's
@@ -356,10 +378,15 @@ button.timechart-name:hover .timechart-name-words { text-decoration: underline; 
 .timechart-now[hidden] { display: none; }
 
 @media (max-width: 46rem) {
-  /* A phone: the names get a narrow column, and a row's total stands under its name. */
-  .timechart, .timechart-steps { --name: 6.25rem; }
+  /* A phone: the same rows in the same order. A row has its short name (chain.js, SHORT_NAMES),
+     in a narrow column, and its total stands under the name. The full name is still read out. */
+  .timechart, .timechart-steps { --name: 5.75rem; }
   .timechart-name { flex-wrap: wrap; gap: 0 0.3rem; font-size: var(--small); }
-  .timechart-name-words { flex: 1 1 2.5rem; }
+  .timechart-name-words { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .timechart-name-short { display: block; flex: 1 1 2.5rem; min-width: 0; }
+  /* A finger needs 44 px: a row is that high, and a bar can be pressed over the whole height of its row. */
+  .timechart-row, .timechart-name { min-height: 2.75rem; }
+  .timechart-bar::before { content: ""; position: absolute; inset: -0.95rem 0; }
   .timechart-total { flex: 1 1 100%; padding-left: 1.4rem; }
   .timechart-total::before { content: ""; }
 }

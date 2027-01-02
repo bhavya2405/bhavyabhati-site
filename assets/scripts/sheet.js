@@ -2,7 +2,8 @@
 //
 // The tour's own pop-up (inside.js) is tied to the parts of the map. This one takes whatever a
 // page gives it: an icon, a small name, a headline, one line, a body, and a line about the source.
-// It uses the classes of assets/styles/panel.css, so a page that uses this file loads panel.css.
+// It uses the classes of assets/styles/panel.css. A page need not load that stylesheet in its
+// <head>: this file adds it where it is missing (see LOOK below).
 //
 //   openSheet({ ... })     a sheet with a head, a body and a foot. One at a time: opening a second
 //                          one closes the first.
@@ -17,9 +18,19 @@
 //   milliseconds. The sheet grows out of the pressed thing like this: measure where that thing is
 //   and where the sheet is, start the sheet squeezed onto it, and let it go to its own place.
 //   Closing plays the same backwards. With "reduce motion" on, nothing moves.
+// - On a phone a sheet is the whole screen, and the phone's back button closes it (back.js).
 
+import { closeOnBack } from "./back.js";
 import { el } from "./dom.js";
 import { icon } from "./icons.js";
+
+// The sheet's look is in panel.css. A page that does not load it gets it from here, as soon as
+// this script is read, so it is there long before the first press: a <link> element put into
+// <head>. `import.meta.url` is the address of this very file, so the stylesheet is found
+// whatever folder the page is in. (Without it a sheet is a bare box, and not the whole screen
+// on a phone: the overview's "More" was like that.)
+const LOOK = new URL("../styles/panel.css", import.meta.url).href;
+if (![...document.querySelectorAll('link[rel="stylesheet"]')].some((link) => link.href === LOOK)) document.head.append(el("link", { rel: "stylesheet", href: LOOK }));
 
 // The motion, as docs/DESIGN.md sets it.
 const OPEN_MS = 280;
@@ -120,7 +131,9 @@ function show(kind, { icon: iconName, name, zone, question, line, body, source, 
   // When it has closed: take it out of the page and give the keyboard back to the thing that
   // opened it. If that thing is gone, the keyboard goes to the pop-up still open underneath.
   const api = { dialog, setBody, setFoot, close };
+  let left = null; // on a phone: tells back.js that this sheet has closed
   dialog.addEventListener("close", () => {
+    left?.();
     flight?.cancel();
     dialog.remove();
     if (shown[kind] === api) shown[kind] = null;
@@ -131,6 +144,7 @@ function show(kind, { icon: iconName, name, zone, question, line, body, source, 
   document.body.append(dialog);
   shown[kind] = api;
   dialog.showModal();
+  left = closeOnBack(() => close(true)); // on a phone the back button closes it, at once
   dialog.focus(); // the keyboard starts on the sheet itself: Tab goes to its first control, the arrows scroll it
   fly(dialog, opener, true);
   return api;

@@ -59,9 +59,9 @@
 //   arrow keys then move along the bars of that row. So the keyboard reaches every bar, and
 //   Tab does not have to pass fifty of them.
 
-import { countOf, el, seconds } from "./dom.js";
+import { countOf, el, seconds, whenResized } from "./dom.js";
 import { icon } from "./icons.js";
-import { whoMark } from "./chain.js";
+import { shortOf, whoMark } from "./chain.js";
 import { mergedLength } from "./loop-chain.js";
 
 // A stretch with no work in it longer than this many seconds is shortened.
@@ -142,7 +142,7 @@ export function drawTimeChart({ name, rows, onPress = null, note = HOW_TO_READ }
     const who = el("span", { class: "timechart-who" }, row.icon ? icon(row.icon) : whoMark(null));
     // The row's total. It shows only where the row has more than one time.
     const total = el("span", { class: "timechart-total" });
-    const label = el(onPress ? "button" : "div", { type: onPress ? "button" : null, class: "timechart-name", "aria-pressed": onPress ? "false" : null }, who, el("span", { class: "timechart-name-words", text: row.name }), total);
+    const label = el(onPress ? "button" : "div", { type: onPress ? "button" : null, class: "timechart-name", "aria-pressed": onPress ? "false" : null }, who, el("span", { class: "timechart-name-words", text: row.name }), el("span", { class: "timechart-name-short", "aria-hidden": "true", text: shortOf(row.name) }), total);
     const silent = el("span", { class: "timechart-silent" });
     const track = el("div", { class: "timechart-track" }, silent);
     if (onPress) label.addEventListener("click", () => onPress(row.id, label));
@@ -451,7 +451,9 @@ export function drawTimeChart({ name, rows, onPress = null, note = HOW_TO_READ }
     tidy();
     if (last !== null) paint(last);
   };
-  new ResizeObserver(layout).observe(field);
+  // The chart lays itself out again whenever its size changes. Laying out can change the
+  // chart's own height, so it waits for the next frame (dom.js, whenResized, says why).
+  whenResized(field, layout);
   document.fonts?.ready.then(layout);
 
   return {

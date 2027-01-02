@@ -16,6 +16,9 @@
 // right, grouped by part. Every entry lands on the thing it names: a page, or the project's
 // page with that box or part already open. Escape closes the panel. On a phone the header is
 // the letters BRB and one "Menu" button, which opens both projects' lists in one sheet.
+// That sheet fills the screen under the header (task 014d): the button then says "Close",
+// the page behind it does not scroll, and the phone's back button closes the sheet and stays
+// on the page.
 //
 // The footer is the end of every page: a darker band with a line on top, as wide as the
 // window. Its content stands in the page's own column (`alignFooter`): short columns of
@@ -42,7 +45,8 @@
 // - `element.style.setProperty("--name", value)` sets a custom property on one element. The
 //   stylesheet reads it with var(--name). So the script measures, and the stylesheet lays out.
 
-import { el } from "./dom.js";
+import { closeOnBack } from "./back.js";
+import { el, whenResized } from "./dom.js";
 import { icon } from "./icons.js";
 import { PATH, addressOf } from "./scenarios.js";
 
@@ -256,12 +260,31 @@ function drawHeader(header) {
   header.replaceChildren(brand, el("nav", { class: "site-projects", "aria-label": "Projects" }, names), out, menuButton, shelf);
   header.dataset.drawn = "true";
 
+  // The phone's sheet and the phone's back button. While the sheet is open, the back button
+  // closes it and stays on the page (back.js says how). `left` tells back.js that the sheet
+  // has closed another way.
+  let left = null;
+  const menuWords = menuButton.querySelector("span");
+  const showMenu = (isOpen, leaving = false) => {
+    menuButton.replaceChildren(icon(isOpen ? "x" : "list"), menuWords);
+    menuWords.textContent = isOpen ? "Close" : "Menu";
+    // The page behind the sheet stands still while the sheet is open.
+    document.documentElement.classList.toggle("site-menu-open", isOpen);
+    if (isOpen) left = closeOnBack(() => show(null));
+    // A press on an entry is on its way to another page: the history is left alone then,
+    // because going back now would stop the browser on its way.
+    else if (!leaving) left?.();
+    if (!isOpen) left = null;
+  };
+
   let open = null; // the panel that is open, or "menu" for the phone's sheet
   let pressed = false; // was the open panel opened, or kept open, by a press?
   let closing = null; // the timer that closes a panel a moment after the mouse has left
-  const show = (which) => {
+  const show = (which, leaving = false) => {
     clearTimeout(closing);
+    const wasMenu = open === "menu";
     open = which;
+    if (wasMenu !== (which === "menu")) showMenu(which === "menu", leaving);
     for (const one of panels) {
       const on = which === one || which === "menu";
       one.panel.hidden = !on;
@@ -316,7 +339,7 @@ function drawHeader(header) {
   menuButton.addEventListener("click", () => show(open === "menu" ? null : "menu"));
   // A press on an entry goes to its page. The panel closes first, so it is not still open
   // when the entry leads to a place on this same page.
-  shelf.addEventListener("click", (event) => event.target.closest("a") && show(null));
+  shelf.addEventListener("click", (event) => event.target.closest("a") && show(null, true));
   // A press anywhere outside the header closes the panel. So does the keyboard leaving it.
   document.addEventListener("pointerdown", (event) => open && !header.contains(event.target) && show(null));
   header.addEventListener("focusout", (event) => open && event.relatedTarget && !header.contains(event.relatedTarget) && show(null));
@@ -357,7 +380,7 @@ function alignFooter(footer) {
     footer.style.setProperty("--foot-right", `${Math.max(0, band.right - column.right + parseFloat(style.paddingRight))}px`);
   };
   align();
-  new ResizeObserver(align).observe(main);
+  whenResized(main, align);
   addEventListener("resize", align);
 }
 

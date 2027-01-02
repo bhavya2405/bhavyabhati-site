@@ -18,6 +18,7 @@
 // - `history.replaceState(null, "", address)` changes the address without loading anything.
 // - "hashchange" tells that the part of the address after "#" changed.
 
+import { closeOnBack } from "./back.js";
 import { count, el, getJson, markReady, showProblem } from "./dom.js";
 import { icon } from "./icons.js";
 import { makeScreens } from "./spec-rl-screens.js";
@@ -25,6 +26,8 @@ import { openAbout } from "./spec-rl-sheets.js";
 import { withTerms } from "./terms.js";
 
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+// A phone held upright: the same condition as the stylesheets' `@media (max-width: 46rem)`.
+const phone = matchMedia("(max-width: 46rem)");
 const main = document.querySelector("main.spec-rl-overview");
 const ofRuns = (passed, runs) => `${count(passed)} of ${count(runs)}`;
 
@@ -58,7 +61,15 @@ async function draw() {
   main.append(el("section", { class: "under", "aria-label": "The score, what I tried, and the limits" }, blocks, opened));
 
   // Open one block in place, under the three. null closes it.
+  // On a phone the opened block fills the screen (overview.css), so the phone's back button
+  // closes it and stays on the page (back.js). `left` tells back.js that it closed another way.
+  let left = null;
   function showBlock(id, { byPress = false } = {}) {
+    if (id && !openBlock && phone.matches) left = closeOnBack(() => showBlock(null, { byPress: true }));
+    if (!id) {
+      left?.();
+      left = null;
+    }
     openBlock = id;
     for (const [name, { toggle }] of Object.entries(toggles)) toggle.setAttribute("aria-expanded", String(name === id));
     if (byPress) history.replaceState(null, "", id ? `#${id}` : location.pathname + location.search);

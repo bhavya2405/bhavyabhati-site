@@ -30,7 +30,8 @@
    that width) and shares out what is left after the paddings and the two gaps for the arrows.
    A wide picture has eight columns of cards side by side (2 + 3 + 3). A narrower one has six
    (1 + 3 + 2): the docs site's two columns stand under each other, and the third column of a
-   block on the right goes under its first two. Under about 750 px the blocks are one column. */
+   block on the right goes under its first two. Under about 750 px (a phone held upright) the
+   blocks keep their places and a card becomes a small tile: see "A narrow picture" below. */
 .sys-blocks { position: relative; container-type: inline-size; min-width: 0; }
 .sys-picture {
   --pad: 0.4rem;
@@ -161,7 +162,8 @@
    right end. Every card has one height. The mark's room is kept while a part is not reached,
    so a name never moves. A step's number sits on the card's top left corner. The paddings are
    as small as they are so that every name also fits at 900 px in the fallback font, which is
-   wider than the site's own: a visitor whose web fonts do not load sees no name cut. */
+   wider than the site's own: a visitor whose web fonts do not load sees no name cut.
+   (On a phone a card is a small tile: see "A narrow picture" further down.) */
 .sys-card {
   --state: var(--grey);
   --pulse: color-mix(in srgb, var(--state) 70%, transparent);
@@ -209,16 +211,103 @@
   .sys-block:is([data-block="site"], [data-block="proof"], [data-block="people"], [data-block="security"]) { --cols: var(--cols-full); }
   .sys-block[data-block="proof"] { --cols: 2; }
 }
-/* A narrow picture (a phone): the blocks are one column, in the order of the flow, and no line is drawn. */
+/* A narrow picture (a phone held upright, task 014d): the same picture, and each box says less.
+   The blocks stand where they stand on a laptop, with the same lines and the same words beside
+   them. What changes is inside a block:
+     a card      is a small tile: its icon, and the mark of its state under it. Its outline has
+                 the state's colour, as on a laptop. Its name and a step's number are not shown
+     a column    has no heading. The columns stand in the same order
+     a name      is smaller, may take two rows, and has no "i"
+   A tile is too small for a thumb, so the whole block is the thing to press: it opens a sheet
+   that lists its parts by their full names (system-blocks.js, `openBlock`). The names and the
+   tiles let a press through to their block (`pointer-events: none`).
+
+   Seven columns of tiles side by side (2 + 3 + 2) share what is left of the picture's width
+   after the two gaps for the arrows. A gap is as wide as the longest row of an arrow's words
+   ("checks every"), and a little wider on a wider phone. The words are set a little narrower
+   here (`font-stretch`), so they keep clear of the blocks on the narrowest phone.
+
+   `--tiles: 1` is a flag for the script: it reads it to know that the picture is drawn this
+   way, so the rule for "narrow" is written once, here. */
 @container (max-width: 47rem) {
-  .sys-picture { grid-template-columns: minmax(0, 1fr); justify-content: stretch; gap: 0.75rem; padding: 0; }
-  .sys-picture > .sys-block { grid-column: 1 !important; grid-row: auto !important; width: auto; margin: 0; }
-  .sys-cols, .sys-col:not(:has(.sys-col-name)) .sys-cards { grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr)); }
-  .sys-card, .sys-block-name { height: auto; min-height: 2.75rem; }
-  .sys-block-head .sys-card-whole { flex-basis: 7.5rem; }
+  .sys-picture {
+    --tiles: 1;
+    --pad: 0.1875rem;
+    --gap: 0.1875rem;
+    --col-gap: 0.125rem;
+    --card-h: 2rem;
+    --arrow: clamp(4rem, 19cqw, 4.6rem);
+    --down: 1.4rem;
+    --card: min(2.75rem, (100cqw - 2 * var(--arrow) - 3 * (2 * var(--pad) + var(--edge)) - 4 * var(--col-gap)) / 7);
+    padding-top: 0.6rem;
+  }
+  .sys-block:is([data-block="site"], [data-block="proof"]) { --cols: 2; }
+  .sys-block, .sys-strip { cursor: pointer; }
+  .sys-block { gap: 0.25rem; }
+  .sys-block-head { align-items: start; gap: 0.25rem; min-height: 0; }
+  .sys-block-head h3, .sys-strip h3 { font-size: clamp(var(--small), 3.75cqw, var(--normal)); overflow-wrap: anywhere; }
+  .sys-block-name { min-height: 0; pointer-events: none; }
+  .sys-block-name .icon, .sys-col-name, .sys-card-name, .sys-card-step { display: none; }
+  .sys-block[data-belongs="world"] { --cut: 0.5rem; }
+  .sys-block[data-belongs="world"] .sys-block-head { padding-right: 0; }
+  .sys-cols { gap: var(--gap) var(--col-gap); }
+  .sys-col { display: block; grid-row: auto; }
+  .sys-card { --side: 0rem; grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: center; gap: 1px; pointer-events: none; }
+  .sys-block[data-flat="true"] .sys-card, .sys-strip .sys-card, .sys-block-head .sys-card-whole { flex: none; width: var(--w); }
+  .sys-card-mark, .sys-card-mark .icon { width: 0.625rem; height: 0.625rem; }
+  .sys-block[data-flat="true"], .sys-block[data-flat="true"] .sys-cols { gap: 0.25rem 0.6rem; }
+  .sys-strip { gap: 0.15rem 0.3rem; }
   .sys-strip .sys-cols { margin-left: 0; }
-  .sys-lines { display: none; }
+  .sys-line-word { font-stretch: 80%; }
 }
+
+/* ---- A block's sheet (system-blocks.js, `openBlock`): what a press on a block opens where the
+   picture is drawn with tiles. The group's parts by their full names, under the headings of
+   the group's columns. A row is a button, at least 44 px high: the part's icon in the look of
+   its tile, its name, its state in this recording (the mark and the words), and one sentence
+   about what it is. The sheet's own frame is in panel.css. */
+.sys-sheet { display: grid; gap: 1rem; }
+.sys-sheet-runs { margin: 0; font-size: var(--small); line-height: 1.4; color: var(--soft); }
+.sys-sheet-col { display: grid; gap: 0.4rem; }
+.sys-sheet-col h3 { margin: 0; font-size: var(--small); font-stretch: 80%; font-weight: 400; line-height: 1.2; color: var(--soft); }
+.sys-rows { display: grid; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
+.sys-row {
+  --state: var(--grey);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.7rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.55rem 0.6rem;
+  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+  border-radius: 0.2rem;
+  background: var(--room);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 160ms, border-color 160ms;
+}
+.sys-row:hover { border-color: var(--text); background: var(--raised); }
+.sys-row > .icon { width: 1rem; height: 1rem; color: var(--soft); }
+.sys-row-icon { display: grid; place-items: center; width: 2rem; height: 2rem; border: 1px solid color-mix(in srgb, var(--state) 70%, transparent); border-radius: 0.2rem; background: var(--pane); }
+.sys-row-icon .icon { width: 1rem; height: 1rem; }
+.sys-row-words { display: grid; gap: 0.2rem; min-width: 0; }
+.sys-row-name { font-size: var(--normal); line-height: 1.25; overflow-wrap: anywhere; }
+.sys-row-state { font-size: var(--small); line-height: 1.3; color: var(--soft); }
+.sys-row-what { font-size: var(--small); line-height: 1.4; color: var(--soft); }
+.sys-row[data-state="working"] { --state: var(--blue); }
+.sys-row[data-state="done"] { --state: var(--green); }
+.sys-row[data-state="waiting"] { --state: var(--amber); }
+.sys-row[data-state="failed"] { --state: var(--red); }
+.sys-row[data-state="blocked"] { --state: var(--stop); }
+.sys-row:is([data-state="working"], [data-state="waiting"], [data-state="failed"], [data-state="blocked"]) .sys-row-icon { border-width: 2px; border-color: var(--state); }
+/* On "How it is built": the chosen part's row is bright, and a row the search did not find is quiet. */
+.sys-row[aria-current="true"] { border: 2px solid var(--text); background: var(--lift); }
+.sys-row[data-quiet="true"] { border-style: dashed; border-color: color-mix(in srgb, var(--line) 45%, transparent); }
+.sys-row[data-quiet="true"] .sys-row-name { font-weight: 400; color: var(--soft); }
+.sys-row[data-quiet="true"] .sys-row-icon { border-style: dashed; color: var(--soft); }
 
 /* ---- Motion: a working card and its block breathe, and the line in use moves. With "reduce
    motion" on, nothing moves. (The two motions are defined in chain.css.) ---- */

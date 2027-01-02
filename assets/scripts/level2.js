@@ -38,7 +38,18 @@
 //
 // Front-end idea used here: the element is built once per opened box, and `show(thing, now)`
 // only moves its small time chart. So nothing flickers while a recording plays.
+//
+// On a phone the opened box is a sheet (task 014d). It covers the whole screen, as every other
+// thing that opens does there, and "Back to the chain" is its Close. The element stays where
+// it is in the page: panel.css lays it over the screen (`position: fixed`). This file adds
+// what a sheet needs besides its look:
+//   - the phone's back button closes it (back.js)
+//   - the keyboard starts on its name, Escape closes it, and Tab stays inside it
+//   - it says to a screen reader that it is a dialog over the page
+// `window.matchMedia("(max-width: 46rem)")` answers "is the window as narrow as a phone right
+// now?". It is the same question the stylesheets ask with `@media (max-width: 46rem)`.
 
+import { closeOnBack } from "./back.js";
 import { drawChain, stateMark, whoMark, WHO } from "./chain.js";
 import { count, el } from "./dom.js";
 import { icon } from "./icons.js";
@@ -46,8 +57,12 @@ import { wholeWords } from "./loop-chain.js";
 import { withTerms } from "./terms.js";
 import { drawTimeChart } from "./timechart.js";
 
+// Is the window as narrow as a phone? Then the opened box is a sheet over the whole screen.
+const phone = window.matchMedia("(max-width: 46rem)");
+
 const WORDS = {
   back: "Back to the chain",
+  close: "Close", // the same button, on a phone, where the opened box is a sheet
   is: "What it is",
   who: "Who does it",
   tool: "The tool behind it",
@@ -90,8 +105,38 @@ export function drawLevel2({ name, onClose }) {
   let chain = null;
   let group = 0; // which of the box's runs is shown
   let thing = null;
+  let left = null; // on a phone: tells back.js that the sheet has closed
 
   const close = () => onClose?.();
+  // It is no sheet any more: it closed, or the window got wide.
+  const noSheet = () => {
+    root.removeAttribute("role");
+    root.removeAttribute("aria-modal");
+    left?.();
+    left = null;
+  };
+
+  // On a phone, the keyboard in the sheet: Escape closes it, and Tab goes from its last
+  // control round to its first, so it never lands on the page hidden behind the sheet.
+  root.addEventListener("keydown", (event) => {
+    if (!phone.matches || event.defaultPrevented) return;
+    if (event.key === "Escape") return close();
+    if (event.key !== "Tab") return;
+    const stops = [...root.querySelectorAll("button, a[href], summary, [tabindex='0']")].filter((one) => one.getClientRects().length);
+    const at = stops.indexOf(document.activeElement);
+    const to = event.shiftKey ? (at <= 0 ? stops.at(-1) : null) : at === stops.length - 1 ? stops[0] : null;
+    if (!to) return;
+    event.preventDefault();
+    to.focus();
+  });
+  // A phone turned on its side is wide: the opened box is in its place in the page again, and
+  // is no sheet. Turned back, it is a sheet again. It is drawn again for the words on its button.
+  phone.addEventListener("change", () => {
+    if (!thing) return;
+    if (!phone.matches) noSheet();
+    shown = null;
+    api.show(thing);
+  });
 
   // The steps of one group: the small chain, and its time chart right under it. The chart
   // starts at the group's first step, and its clock counts from there.
@@ -113,7 +158,8 @@ export function drawLevel2({ name, onClose }) {
   const row = (label, ...value) => el("div", {}, el("dt", { text: label }), el("dd", {}, value));
 
   const draw = () => {
-    const back = el("button", { type: "button", class: "quiet-button level2-back" }, icon("arrow-up"), el("span", { text: thing.back ?? WORDS.back }));
+    // On a phone the opened box is a sheet, and the way back is its Close, as on every sheet.
+    const back = el("button", { type: "button", class: "quiet-button level2-back" }, icon(phone.matches ? "x" : "arrow-up"), el("span", { text: phone.matches ? WORDS.close : (thing.back ?? WORDS.back) }));
     back.addEventListener("click", close);
     const groups = thing.groups.filter((one) => one.steps.length);
     // A box that ran more than once: one small button per run.
@@ -183,8 +229,10 @@ export function drawLevel2({ name, onClose }) {
         thing = shown = chart = chain = null;
         root.hidden = true;
         root.replaceChildren();
+        noSheet();
         return;
       }
+      const other = next.key !== thing?.key; // another box than the one that is open
       if (next.key !== thing?.key) group = Math.max(0, next.groups.length - 1);
       // While a recording plays, the newest run is the one on the screen.
       else if (next.groups.length > (thing?.groups.length ?? 0)) group = next.groups.length - 1;
@@ -197,6 +245,14 @@ export function drawLevel2({ name, onClose }) {
         draw();
       }
       chart?.show(now);
+      if (!phone.matches) return;
+      // On a phone: it is a sheet. It opens at its top, with the keyboard on its name.
+      if (other) root.scrollTop = 0;
+      if (left) return;
+      left = closeOnBack(close);
+      root.setAttribute("role", "dialog");
+      root.setAttribute("aria-modal", "true");
+      api.focus();
     },
     focus() {
       root.querySelector(".level2-name")?.focus({ preventScroll: true });

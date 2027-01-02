@@ -51,7 +51,9 @@
 //   bottom edge of the sheet while the view scrolls under them.
 // - A "regular expression" such as /\bTemporal\b/ finds a word in a text. It is used to find
 //   the words of the project's own description that have a line in terms.js.
+// - On a phone the pop-up is the whole screen, and the phone's back button closes it (back.js).
 
+import { closeOnBack } from "./back.js";
 import { dataUrl, el } from "./dom.js";
 import { icon } from "./icons.js";
 import { PARTS, realNameOf } from "./parts.js";
@@ -178,6 +180,7 @@ let shown = null; // what the pop-up shows now: { partId, options }
 let openedAt = null; // the part whose tile opened the pop-up
 let flight = null; // the opening or closing motion, while it plays
 let turn = 0; // goes up with every part shown, so a view that loads late is not drawn into the wrong part
+let left = null; // on a phone: tells back.js that the pop-up has closed
 
 // Open the pop-up for one part. `recording` is the loaded recording, `now` the recording's clock,
 // `answered` whether the visitor has chosen an ending yet.
@@ -254,6 +257,7 @@ function show(partId, options, by) {
   if (!dialog.open) {
     openedAt = partId;
     dialog.showModal();
+    left = closeOnBack(() => dialog.close()); // on a phone the back button closes it, at once
     dialog.focus(); // the keyboard starts on the sheet itself: Tab goes to its first control, the arrows scroll it
     fly(tileOf(partId), true);
   } else {
@@ -339,6 +343,8 @@ function makeDialog() {
   // When it has closed: end the motion, take the mark off the tile, and if the visitor walked
   // to another part, put the keyboard on that part's tile (the browser puts it on the first one).
   sheet.addEventListener("close", () => {
+    left?.();
+    left = null;
     flight?.cancel();
     flight = null;
     delete sheet.dataset.closing;

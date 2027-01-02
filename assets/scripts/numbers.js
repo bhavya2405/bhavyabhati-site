@@ -38,11 +38,14 @@ import { count, dollars, el, getJson, seconds } from "./dom.js";
 import { icon } from "./icons.js";
 import { disclosure, light, source } from "./page.js";
 import { PATH, addressOf, nameOf } from "./scenarios.js";
+import { openSheet } from "./sheet.js";
 import { term, withTerms } from "./terms.js";
 
 const SCENES = "harness/scenes/";
 
 const WORDS = {
+  // On a phone: the way to a card's evidence and to where its number comes from.
+  more: "More",
   headline: (numbers) => `${numbers} numbers, and their limits`,
   line: "One real number from the base run and from each scenario, each with the file it comes from.",
   play: "Play it",
@@ -319,9 +322,15 @@ const dotted = (pieces) => pieces.filter(Boolean).flatMap((piece, at) => (at ? [
 // One card: the scenario's number and claim, the light, the large number, and "Play it". The
 // base run's card has a play mark where the others have their number.
 // The small line starts with the kind of evidence: the recording the page plays, or many runs.
-function drawClaim(one, fact, meaning) {
+// On a phone the six cards keep their places, three in a row (task 014d), so a card says less
+// there: its number, its claim, the large number and what it means. Its line of evidence and
+// "Where this comes from" are one press away: a small "More" button, which the stylesheet
+// shows only on a phone, opens the whole card as a full-screen sheet (`whole` is that card).
+function drawClaim(one, fact, meaning, whole = false) {
   const evidence = fact.recording === undefined ? WORDS.notRecording(nameOf(one)) : WORDS.recording(nameOf(one), fact.recording);
   const also = fact.also ? [fact.also[0], ` ${count(fact.also[1])} of ${count(fact.also[2])}`] : null;
+  const more = whole ? null : el("button", { type: "button", class: "quiet-button number-more", "aria-haspopup": "dialog" }, el("span", { text: WORDS.more }), el("span", { class: "sr-only", text: `: ${nameOf(one)}` }), icon("maximize-2"));
+  more?.addEventListener("click", () => openSheet({ icon: "circle-play", name: one.number ? `Scenario ${one.number}` : one.claim, question: `${one.claim}.`, line: null, opener: more, body: el("ul", { class: "number-cards number-cards-whole" }, drawClaim(one, fact, meaning, true)) }));
   return el(
     "li",
     {},
@@ -331,7 +340,7 @@ function drawClaim(one, fact, meaning) {
       el("header", { class: "number-head" }, one.number ? el("span", { class: "number-of", text: String(one.number) }) : el("span", { class: "number-of" }, icon("play")), el("h3", { text: `${one.claim}.` }), light(...fact.light)),
       el("p", { class: "number-figure" }, el("strong", {}, fact.value, fact.of ? el("small", { text: ` ${fact.of}` }) : null), el("span", {}, withTerms(meaning))),
       el("p", { class: "number-small" }, dotted([evidence, also, ...fact.small])),
-      el("footer", { class: "number-foot" }, source(fact.from), el("a", { class: "number-play", href: `${RUN}${addressOf(one)}` }, icon("circle-play"), WORDS.play, el("span", { class: "sr-only", text: `: ${nameOf(one)}` }))),
+      el("footer", { class: "number-foot" }, source(fact.from), more, el("a", { class: "number-play", href: `${RUN}${addressOf(one)}` }, icon("circle-play"), WORDS.play, el("span", { class: "sr-only", text: `: ${nameOf(one)}` }))),
     ),
   );
 }

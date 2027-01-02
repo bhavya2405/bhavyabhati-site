@@ -22,9 +22,17 @@
 //             works and then shows how it ended: the same six states as the boxes of the
 //             chain. Its block is lit with it. A part the recording never uses stays quiet
 //
-// drawSystem(system, { onPress, still }) gives back { root, show(states), card(id), count }
+// On a phone held upright the picture keeps its arrangement and each box says less (task 014d):
+//   a card     is a small tile, its icon with the mark of its state. The stylesheet does that
+//   a block    is the thing to press, because a tile is too small for a thumb. It opens a
+//              sheet that lists the block's parts by their full names (`openBlock`). A press on
+//              a part in that list is a press on its card: the same `onPress`
+//
+// drawSystem(system, { onPress, still }) gives back { root, show(states), card(id), count, tiles() }
 //   show(states)   { part id: { state, says } } at this moment (loop-chain.js, statesAt)
-//   onPress(id, button)   a card was pressed
+//   onPress(id, button, listed)   a card was pressed. `listed` is true when it was pressed in
+//                  the list of a block's sheet. `button` is then the row of that list
+//   tiles()        true while the picture is drawn with tiles (a phone held upright)
 //   still          true where nothing plays (the page "How it is built"): every card looks the
 //                  same, no card has a state, and every line is drawn as a plain solid line.
 //                  A card is then a button that can be chosen (`aria-pressed`), not one that
@@ -40,14 +48,19 @@
 // - `--cols` is a custom property: the script says how many columns a block has, and the
 //   stylesheet (harness.css) works out the block's width from it.
 // - `aria-expanded` on a block's name tells a screen reader whether its small box is open.
+// - `getComputedStyle(element).getPropertyValue("--tiles")` reads a custom property the
+//   stylesheet set. The stylesheet decides when the picture is narrow, and the script asks it.
+// - A listener with `true` as its last argument hears a press on its way down to the pressed
+//   thing, before that thing's own listener. `stopPropagation()` then keeps the press from it.
 
-import { STATES, shapeTip, stateTip } from "./chain.js";
+import { STATES, shapeTip, stateMark, stateTip } from "./chain.js";
 import { countOf, el } from "./dom.js";
 import { icon } from "./icons.js";
+import { openUnder } from "./sheet.js";
 import { drawSystemLines } from "./system-lines.js";
 
 // The eight groups, and the parts of system.json inside each. They are listed in the order
-// of the flow: a phone shows them one under the other in this order.
+// of the flow.
 //   is        what the group is, in a few words. A count in it is read from the data. It is
 //             not in the picture: it shows in the small box behind the group's name
 //   icon      the group's icon, for its row of the groups' time chart
@@ -182,6 +195,13 @@ function runsAs(block, system) {
 
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 
+// What a part says where the recording on the page never uses it.
+const NOT_USED = "not used in this recording";
+// The first sentence of a part's text in the data: the one line about it in a block's sheet.
+const firstSentence = (text) => text.split(/(?<=\.)\s+(?=[A-Z])/)[0];
+// Where the words of a block's sheet come from: the line at its foot.
+const SOURCE = "data/harness/system.json";
+
 // The state of a block, from the states of its cards: it works while any of them works.
 const ORDER = ["working", "waiting", "failed", "blocked", "done"];
 
@@ -210,8 +230,12 @@ export function drawSystem(system, { onPress, still: stands = false }) {
     return button;
   };
 
-  // The small box behind a group's name: what the group is, and how its pieces run. One box
-  // for the whole picture. It lies over the blocks, so nothing moves when it opens.
+  // What is said about a group: what it is, how it runs, how many parts it has.
+  const isOf = (block) => (typeof block.is === "function" ? block.is(system) : block.is);
+  const runsLine = (block) => `Runs as ${runsAs(block, system)}.`;
+  const countLine = (block) => `${countOf(block.parts.length, "part")} in this group.`;
+  // The small box behind a group's name says those three things. One box for the whole
+  // picture. It lies over the blocks, so nothing moves when it opens.
   const about = el("div", { class: "sys-about", id: "sys-about", role: "note", hidden: true });
   let aboutOf = null; // the name that opened the box
   const showAbout = (button, block) => {
@@ -220,15 +244,17 @@ export function drawSystem(system, { onPress, still: stands = false }) {
     about.hidden = !aboutOf;
     if (!aboutOf) return;
     aboutOf.setAttribute("aria-expanded", "true");
-    about.replaceChildren(el("strong", { text: block.name }), el("p", { text: typeof block.is === "function" ? block.is(system) : block.is }), el("p", { class: "sys-about-runs", text: `Runs as ${runsAs(block, system)}.` }), el("p", { class: "sys-about-runs", text: `${countOf(block.parts.length, "part")} in this group.` }));
+    about.replaceChildren(el("strong", { text: block.name }), el("p", { text: isOf(block) }), el("p", { class: "sys-about-runs", text: runsLine(block) }), el("p", { class: "sys-about-runs", text: countLine(block) }));
     // Under the name, and never outside the picture.
     const [at, frame] = [button.getBoundingClientRect(), root.getBoundingClientRect()];
     about.style.top = `${at.bottom - frame.top + 6}px`;
     about.style.left = `${Math.max(0, Math.min(at.left - frame.left, frame.width - about.offsetWidth))}px`;
   };
+  const names = {}; // each block's name, by the block's id: its sheet grows out of it
   const drawName = (block) => {
     const button = el("button", { type: "button", class: "sys-block-name", "aria-expanded": "false", "aria-controls": "sys-about" }, el("span", { text: block.name }), icon("info"));
     button.addEventListener("click", () => showAbout(button, block));
+    names[block.id] = button;
     return el("h3", { "data-tip": shapeTip(block.belongs ?? "system") }, button);
   };
 
@@ -252,6 +278,79 @@ export function drawSystem(system, { onPress, still: stands = false }) {
   const root = el("div", { class: "sys-blocks" }, picture, about);
   const lines = drawSystemLines({ root: picture, blockOf, arrows: ARROWS, writes: WRITES });
   picture.append(lines.layer);
+
+  // ---- On a phone: a block opens as a sheet (task 014d).
+  // Is the picture drawn with tiles? The stylesheet decides it (system-blocks.css, "A narrow
+  // picture") and says so in the custom property --tiles.
+  const tiles = () => getComputedStyle(picture).getPropertyValue("--tiles").trim() === "1";
+  // While a block's sheet is open: { part id: a function that brings its row up to date }.
+  let listed = null;
+  // The sheet of one block: what the group is, how it runs, and its parts by their full names,
+  // under the headings of the block's columns. A row is a button. Pressing it is pressing the
+  // part's card. `focusPart` puts the keyboard on that part's row.
+  const openBlock = (block, focusPart = null) => {
+    const rows = {};
+    let sheet = null;
+    const drawRow = (part) => {
+      const card = cards[part.id].button;
+      const state = stands ? null : el("span", { class: "sys-row-state" });
+      const row = el(
+        "button",
+        { type: "button", class: "sys-row", "data-part": part.id, "aria-haspopup": stands ? null : "dialog" },
+        el("span", { class: "sys-row-icon", "aria-hidden": "true" }, icon(PART_ICONS[part.id] ?? "circle-dashed")),
+        el("span", { class: "sys-row-words" }, el("strong", { class: "sys-row-name", text: part.name }), state, el("span", { class: "sys-row-what", text: firstSentence(part.what_it_does) })),
+        icon("chevron-right"),
+      );
+      // The row shows what the card shows: its state while a recording plays. Where nothing
+      // plays (the page "How it is built" marks these on the card and on the picture): whether
+      // the part is the chosen one, and whether a search did not find it.
+      const paint = () => {
+        if (stands) {
+          if (card.getAttribute("aria-pressed") === "true") row.setAttribute("aria-current", "true");
+          row.dataset.quiet = String(picture.dataset.finding === "true" && card.dataset.quiet === "true");
+          return;
+        }
+        row.dataset.state = card.dataset.state;
+        state.replaceChildren(card.dataset.used === "true" ? stateMark(card.dataset.state) : NOT_USED);
+      };
+      paint();
+      row.addEventListener("click", () => {
+        if (!stands) return onPress(part.id, row, true);
+        // Where nothing plays, the part's facts are on the page, not in a pop-up: the sheet
+        // closes first, and the part is chosen once it has closed.
+        sheet.dialog.addEventListener("close", () => onPress(part.id, card, true), { once: true });
+        sheet.close(true);
+      });
+      rows[part.id] = { row, paint };
+      return el("li", {}, row);
+    };
+    const drawGroup = (name, ids) => {
+      const parts = ids.map(partOf).filter(Boolean);
+      return parts.length ? el("section", { class: "sys-sheet-col" }, name ? el("h3", { text: name }) : null, el("ul", { class: "sys-rows", "aria-label": name ?? block.name }, parts.map(drawRow))) : null;
+    };
+    const body = el("div", { class: "sys-sheet", "data-block": block.id }, el("p", { class: "sys-sheet-runs", text: `${runsLine(block)} ${countLine(block)}` }), drawGroup(null, [block.whole]), block.columns.map((column) => drawGroup(column.name, column.parts)));
+    // `openUnder` (sheet.js) is a sheet that stays open while a part's pop-up lies over it, so
+    // closing the pop-up leads back to this list. The small words over the block's name are
+    // short, so they fit beside Close on a narrow phone: "One of 8 groups".
+    sheet = openUnder({ icon: block.icon, name: `One of ${countOf(blocks.length, "group")}`, zone: block.belongs ?? "system", question: block.name, line: isOf(block), body, source: SOURCE, opener: names[block.id], wide: false });
+    listed = rows;
+    sheet.dialog.addEventListener("close", () => listed === rows && (listed = null), { once: true });
+    rows[focusPart]?.row.focus();
+  };
+  // A press anywhere on a block opens its sheet while the picture is drawn with tiles. It is
+  // heard on its way down, so the card or the name under the finger does not get it. (A card
+  // reached with the keyboard is "pressed" with Enter: the sheet then opens on that part's row.)
+  picture.addEventListener(
+    "click",
+    (event) => {
+      const pressed = event.target.closest?.(".sys-strip, .sys-block");
+      if (!pressed || !tiles()) return;
+      event.stopPropagation();
+      openBlock(made[pressed.dataset.block], event.target.closest(".sys-card")?.dataset.part);
+    },
+    true,
+  );
+
   // A press anywhere else closes the small box. So does Escape, and the keyboard stays on the name.
   document.addEventListener("pointerdown", (event) => aboutOf && !about.contains(event.target) && !event.target.closest?.(".sys-block-name") && showAbout(aboutOf));
   root.addEventListener("keydown", (event) => event.key === "Escape" && aboutOf && showAbout(aboutOf));
@@ -263,6 +362,7 @@ export function drawSystem(system, { onPress, still: stands = false }) {
     // How many parts are drawn, and in how many blocks: the section's title counts them.
     count: { parts: Object.keys(cards).length, blocks: blocks.length },
     card: (id) => cards[id]?.button ?? null,
+    tiles,
     // Show every part's state at this moment. `used` is the ids of the parts the recording uses
     // at all. With `pulse`, a card that got a new mark since the last call pulses once: a record
     // that is written to, a card that arrives, a check that blocks.
@@ -282,7 +382,9 @@ export function drawSystem(system, { onPress, still: stands = false }) {
         card.mark.replaceChildren(state === "none" ? "" : icon(STATES[state].mark));
         if (state === "none") delete card.mark.dataset.tip;
         else card.mark.dataset.tip = stateTip(state);
-        card.state.textContent = `, ${isUsed ? STATES[state].words : "not used in this recording"}`;
+        card.state.textContent = `, ${isUsed ? STATES[state].words : NOT_USED}`;
+        // The same part in the list of an open sheet follows.
+        listed?.[id]?.paint();
       }
       for (const block of blocks) {
         const own = block.parts.map((id) => states[id]?.state).filter(Boolean);

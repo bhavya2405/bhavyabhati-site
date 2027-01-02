@@ -207,6 +207,8 @@ const WORDS = {
   recordedAt: (date, time) => `Recorded on ${date} at ${time} UTC.`,
   whole: (parts, blocks) => `The whole system: ${count(parts)} parts in ${count(blocks)} groups`,
   wholeLine: "A card is lit while its part works. Press a card, or a group's name, to open it.",
+  // The same line where the picture is as narrow as a phone: a part is a small tile there, and a group opens its parts.
+  wholeLinePhone: "A part is lit while it works. Press a group to see its parts by name.",
   wholeChart: "Which group was busy when",
   status: { before: "Ready to play", playing: "Playing", paused: "Paused", quiet: "A wait, played fast", held: "Holding on this step", waiting: "Waiting for you", ended: "Ended" },
   again: "Play it again",
@@ -231,6 +233,8 @@ const VIEWS_OF = {
 const CARD_OF = { docs: "fake-docs-site", api: "fake-api", agent: "agent", spec: "versions-rollback", routine: "heal-loop", stronger: "escalation", records: "run-log", notes: "notes-tips", alerts: "alert-catcher", reviewer: "heal-review" };
 
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+// A phone held upright: the same condition as the stylesheets' `@media (max-width: 46rem)`.
+const phone = matchMedia("(max-width: 46rem)");
 const main = document.querySelector("main.harness");
 
 // ---- The frame: every row of the page, built once. The base run and a scenario only fill them.
@@ -313,7 +317,7 @@ const blockChart = drawTimeChart({ name: WORDS.wholeChart, rows: BLOCKS.map((blo
 const wholeSection = el(
   "section",
   { class: "whole", "aria-labelledby": WHOLE },
-  el("header", { class: "whole-head" }, wholeTitle, el("p", { text: WORDS.wholeLine })),
+  el("header", { class: "whole-head" }, wholeTitle, el("p", { class: "whole-line" }, el("span", { class: "whole-line-wide", text: WORDS.wholeLine }), el("span", { class: "whole-line-phone", text: WORDS.wholeLinePhone }))),
   blocksPlace,
   el("h3", { class: "whole-chart-name", text: WORDS.wholeChart }),
   blockChart.root,
@@ -1069,7 +1073,10 @@ function makeStage(system, one, { run = false, atEnd = false } = {}) {
       heldFor = Infinity;
       // One run of the agent on its own plays inside Agent writes: that box opens by itself when
       // the run starts to play. Not before: when the page opens, nothing is open (task 014).
-      if (isLoneRun(recording) && !pressedBox && !openedAlone) {
+      // Not on a phone (task 014d): there an opened box fills the screen, so a box opens only
+      // when the visitor presses it. The run's five steps still play on the time chart, and
+      // the line under the chain says the box that works now.
+      if (isLoneRun(recording) && !pressedBox && !openedAlone && !phone.matches) {
         openedAlone = true;
         pressedBox = "agent";
         chain.select(pressedBox);

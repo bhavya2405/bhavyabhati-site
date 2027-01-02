@@ -65,6 +65,24 @@ export const dollars = (value) => `$${Number(value).toFixed(Math.abs(Number(valu
 // A count with its word: countOf(1, "run") is "1 run", countOf(3, "run") is "3 runs".
 export const countOf = (value, one, many = `${one}s`) => `${count(value)} ${Number(value) === 1 ? one : many}`;
 
+// Do some work whenever an element changes its size: whenResized(element, work).
+// A ResizeObserver tells the page that an element has a new size. The work that follows often
+// changes a size itself (a chart gets a row, a line is drawn longer), and a browser reports an
+// error when that happens in the very same frame ("ResizeObserver loop completed with
+// undelivered notifications"). So the work waits for the browser's next frame
+// (requestAnimationFrame), and however many elements changed, it is done once.
+export function whenResized(element, work) {
+  let waiting = false;
+  new ResizeObserver(() => {
+    if (waiting) return;
+    waiting = true;
+    requestAnimationFrame(() => {
+      waiting = false;
+      work();
+    });
+  }).observe(element);
+}
+
 // Show a plain message when a page cannot be drawn, in place of an empty screen.
 export function showProblem(error) {
   console.error(error);

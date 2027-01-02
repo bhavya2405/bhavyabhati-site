@@ -40,6 +40,9 @@
 // - `getBoundingClientRect()` gives where an element is on the screen right now.
 // - A ResizeObserver calls a function whenever an element changes size, so the lines follow
 //   the blocks when the window gets wider or narrower.
+// - `getComputedTextLength()` gives how wide a piece of SVG text is drawn, in pixels.
+
+import { whenResized } from "./dom.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 // The length of an arrow's head, in pixels.
@@ -163,10 +166,14 @@ export function drawSystemLines({ root, blockOf, arrows, writes = null }) {
     bus.bracket.setAttribute("d", pathOf([{ x: left + 12, y: y - 6 }, { x: left + 12, y }, { x: right - 12, y }, { x: right - 12, y: y - 6 }]));
     bus.stem.setAttribute("d", pathOf([{ x, y }, { x, y: records.top - (HEAD - 2) }]));
     bus.head.setAttribute("points", headPoints({ x, y }, { x, y: records.top }));
-    bus.label.setAttribute("x", x + 8);
+    // The words stand to the right of the stem. Where the picture ends before they do (a
+    // phone), they stand to its left.
+    const fits = x + 8 + bus.label.getComputedTextLength() <= frame.width;
+    bus.label.setAttribute("text-anchor", fits ? "start" : "end");
+    bus.label.setAttribute("x", fits ? x + 8 : x - 8);
     bus.label.setAttribute("y", (y + records.top) / 2 + 4);
   };
-  new ResizeObserver(place).observe(root);
+  whenResized(root, place);
 
   // Light the lines the recording uses at this moment. `states` is { part: { state } }.
   const stateOf = (arrow, states) => {
