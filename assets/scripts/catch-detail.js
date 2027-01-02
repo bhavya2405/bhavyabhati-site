@@ -3,7 +3,7 @@
 // The catch table (data/harness/catch_table.json) lists every failure I made on purpose and what
 // the system did with it. Each row has its own file in data/harness/catch_table_detail/ with the
 // records the table run kept: the steps of the runs, the decision, the cards that were sent.
-// Stop 4 of the tour and the page "Every failure, caught" both open a row with this file.
+// Scenario 3 of "Watch it run" and the page "Every failure, caught" both open a row with this file.
 //
 //   drawCatchRow(row, detail)   one element with the whole detail of a row
 //   openCatchRow(row, options)  the same, in a sheet over the page. The row's file is loaded only now

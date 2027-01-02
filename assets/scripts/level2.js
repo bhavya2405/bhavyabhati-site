@@ -1,7 +1,7 @@
 // Level 2: one box, opened in place (task 010, tidied in task 011).
 //
 // A page has three levels, and the same picture at each:
-//   1  the situation     the chain and its time chart
+//   1  the recording     the chain and its time chart
 //   2  inside one box    this file: the box's own steps as a smaller chain with its own time
 //                        chart, and what the records say about it
 //   3  the record        the views the site already has, opened from here as they are

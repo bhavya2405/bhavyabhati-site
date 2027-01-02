@@ -1,4 +1,4 @@
-// What stops 2 to 6 share: the steps most of their stories are made of (task 006).
+// What scenarios 1 to 5 share: the steps most of their stories are made of (task 006).
 //
 // A stop builds its story from the steps below, each with its own longer words. A step starts
 // at a moment of the recording (`when`): scene.js marks the moments (pageChanged, runStarted,
@@ -74,7 +74,7 @@ export function openSpecOf(run, opener = null) {
   });
 }
 
-// ---- The text rules of task 011, for what a situation shows under the line and in a sheet of
+// ---- The text rules of task 011, for what a scenario shows under the line and in a sheet of
 // its own (docs/DESIGN.md, "The text inside a box"). The looks are the shared ones of chain.css.
 
 // A name from the records (a field, a path, a model's id) is set in the mono face.

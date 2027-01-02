@@ -697,7 +697,7 @@ async function draw() {
     { class: "room-way", hidden: true },
     el("p", { class: "room-backs" }, next, backLink()),
     // One way out that the footer does not have: the same idea inside the first project.
-    el("p", { class: "more-way" }, el("a", { href: `${HARNESS}run/?stop=6`, text: "See the notes idea inside the system: situation 6 of agent-ops-harness" })),
+    el("p", { class: "more-way" }, el("a", { href: `${HARNESS}run/?scenario=5`, text: "See the notes idea inside the system: scenario 5 of agent-ops-harness" })),
   );
 
   main.append(menu, ...rooms.map((one) => one.room), way);

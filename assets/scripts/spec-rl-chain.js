@@ -7,11 +7,16 @@
 // bottom, always in this order:
 //   the header         on every page of the site (header.js)
 //   the title          and one sentence
-//   the picker         the 18 pages: vendor, endpoint, and four pass marks each (#pages)
-//   the line           what is happening now, in one plain sentence, the visitor's buttons,
-//                      and the replay's controls: Play or Pause and the four speeds. The
-//                      same controls come in as a mini player under the header once the
-//                      chain has left the window (player.js)
+//   the picker         the 18 pages: vendor, endpoint, and four pass marks each (#pages).
+//                      It is also where the visitor is: the page on screen is marked, and a
+//                      page already played carries the word "played". Under it, one small
+//                      row says "Page 3 of 18", and holds the page's repeats
+//   the band           what is happening now, in one plain sentence. Beside it the next
+//                      step: one button that is always the next thing to do ("Play the next
+//                      page"), one line that says what the press will do, and the Auto next
+//                      switch (next-step.js). Under both, the replay's controls: Play or
+//                      Pause and the four speeds. The same controls come in as a mini player
+//                      under the header once the chain has left the window (player.js)
 //   the chain          Docs page -> Local model writes -> Code grades -> Sonnet writes tips ->
 //                      Local model again -> Code grades (chain.js, spec-rl-runs.js)
 //   the time chart     one bar per recorded step, from the steps' own times (timechart.js).
@@ -20,7 +25,14 @@
 //                      level 3: the trace viewer the site already has (trace-dialog.js)
 //
 // Picking a page plays three recorded runs of it. Which ones, and why those, is written at
-// the top of spec-rl-runs.js. Nothing plays before the visitor presses.
+// the top of spec-rl-runs.js.
+//
+// What plays when (task 014b, the same rules as "Watch it run"):
+//   - A visitor who arrives with no page in the address sees the first page start at once.
+//     With reduced motion it does not start by itself: the page is shown at its end.
+//   - An address that names a page opens it selected and waiting. It does not start by itself.
+//   - A visitor who only ever presses the next-step button plays all the pages in order.
+//     Auto next does the same by itself, and stops at the end of the last page.
 //
 // Addresses:
 //   ?page=<id>    that page is chosen, at rest         &repeat=2   its second run with tips
@@ -51,6 +63,7 @@ import { STATES, drawChain, legendButton, stateMark } from "./chain.js";
 import { count, countOf, dollars, el, getJson, markReady, seconds, showProblem } from "./dom.js";
 import { icon } from "./icons.js";
 import { drawLevel2 } from "./level2.js";
+import { makeNextStep } from "./next-step.js";
 import { makePlayer } from "./player.js";
 import { BOXES, apart, barsOf, chainAt, loadPlay, passes, silentRows, stepsInside, traceFile } from "./spec-rl-runs.js";
 import { editWords, openAbout, openFields, openPage, openRuns, openTips, pageName, readNote } from "./spec-rl-sheets.js";
@@ -107,6 +120,24 @@ const WORDS = {
   status: { loading: "Loading", before: "Ready to play", playing: "Playing, not at real speed", paused: "Paused", ended: "Ended" },
   score: (pages) => `The score on all ${count(pages)} pages`,
   next: "Play the next page",
+  first: "Back to the first page",
+  // Where the visitor is, in the small row under the picker.
+  where: (place, all, played) => `Page ${count(place)} of ${count(all)}. ${count(played)} played so far.`,
+  played: "played",
+  playedTip: "You have played this page to its end",
+  // The two halves of the line beside the next-step button (next-step.js): what is happening
+  // now, and what a press will do.
+  step: {
+    loading: "The runs are loading.",
+    ready: (name) => `${name} is selected and has not started.`,
+    starts: "The button plays its recorded runs, one after the other.",
+    playing: "The recorded runs are playing, not at real speed. There is nothing to press until they end.",
+    paused: "The replay is paused.",
+    ended: (place, all) => `Page ${count(place)} of ${count(all)} has ended.`,
+    shown: (place, all) => `This is page ${count(place)} of ${count(all)}, shown at its end.`,
+    runs: (name) => `The button plays the next page, ${name}.`,
+    last: "It was the last page. The button goes back to the first one.",
+  },
   passed: "passed",
   notPassed: "did not pass",
 };
@@ -168,14 +199,19 @@ async function draw() {
       el("strong", { text: page.vendor }),
       el("span", { class: "page-pick-endpoint" }, el("span", { class: "page-pick-method", text: page.endpoint.method }), ` ${page.endpoint.name}`),
       marksOf(page),
+      // Shown once the page has been played to its end (`showWhere`).
+      el("span", { class: "page-pick-played", "data-tip": WORDS.playedTip, hidden: true }, icon("eye"), el("span", { class: "sr-only", text: `, ${WORDS.played}` })),
     );
     button.addEventListener("click", () => choose(page.page, { autoplay: true, byPress: true }));
     return button;
   });
   // How many repeats each page has, where every page has as many.
   const repeatsEach = pages.every((one) => one.repeats.length === pages[0].repeats.length) ? pages[0].repeats.length : null;
-  const ownLabel = el("span", { class: "situation-own-label", text: WORDS.own });
-  const own = el("div", { class: "situation-own", role: "group", "aria-label": WORDS.own }, ownLabel);
+  const ownLabel = el("span", { class: "scenario-own-label", text: WORDS.own });
+  const own = el("div", { class: "scenario-own", role: "group", "aria-label": WORDS.own }, ownLabel);
+  // Where the visitor is: "Page 3 of 18", and how many pages have been played so far.
+  const where = el("span", { class: "pages-where" });
+  const played = new Set(); // the ids of the pages played to their end since the page opened
   const pagesNav = el(
     "nav",
     { class: "pages", id: "pages", "aria-label": WORDS.pages(pages.length) },
@@ -184,14 +220,16 @@ async function draw() {
     own,
   );
 
-  // The line, what is shown under it, the visitor's buttons, and the replay's own controls.
+  // The band: the line, what is shown under it, the next step, and the replay's own controls.
   const line = el("p", { class: "now-line", "aria-live": "polite", tabindex: "-1" });
   const evidence = el("div", { class: "now-evidence" });
-  const actions = el("div", { class: "now-actions" });
   const status = el("span", { class: "now-status" });
   const clock = el("span", { class: "now-clock" });
   const againButton = el("button", { type: "button", class: "quiet-button now-again", hidden: true }, icon("rotate-ccw"), el("span", { text: WORDS.again }));
-  const nowRow = el("section", { class: "now", "aria-label": WORDS.line }, el("div", { class: "now-said" }, line, evidence), actions);
+  // The next step: one button that is always the next thing to do, the line that says what a
+  // press will do, and the Auto next switch (next-step.js). `showNext` fills it.
+  const next = makeNextStep({ speed: () => player.speed, onPause: () => toggle(), onAuto: () => showPlayer() });
+  const nowRow = el("section", { class: "now", "aria-label": WORDS.line }, el("div", { class: "now-said" }, line, evidence), next.root);
 
   // The chain and its time chart. Pressing a box, its row or one of its bars opens the box.
   // A row's symbol is not fixed: it is set from the recording as the page plays (chart.setWho).
@@ -205,7 +243,7 @@ async function draw() {
 
   // The replay's controls: Play or Pause and the four speeds, beside the line and once more in
   // the mini player, which comes in under the header when the chain has left the window.
-  const player = makePlayer({ usual: USUAL_SPEED, onToggle: () => toggle(), watch: chain.root, top: nowRow, isActive: () => Boolean(play) });
+  const player = makePlayer({ usual: USUAL_SPEED, onToggle: () => toggle(), watch: chain.root, top: nowRow, isActive: () => Boolean(play), lead: next.mini, alsoWhen: () => document.documentElement.dataset.turn === "true" && next.isOutOfSight() });
   nowRow.append(el("div", { class: "now-controls", role: "group", "aria-label": "The replay" }, status, clock, player.play, againButton, player.fast));
 
   main.append(pagesNav, nowRow, loop, boxPanel.root);
@@ -236,9 +274,9 @@ async function draw() {
   let levelAt = 0;
 
   const reached = () => (phase === "ended" ? play.beats.length : phase === "playing" ? beat + 1 : 0);
-  const setPhase = (next, word = next) => {
-    phase = next;
-    document.documentElement.dataset.phase = next;
+  const setPhase = (to, word = to) => {
+    phase = to;
+    document.documentElement.dataset.phase = to;
     status.textContent = WORDS.status[word] ?? "";
   };
   const addressOf = () => `?page=${page.page}${repeat === page.repeats[0].repeat ? "" : `&repeat=${repeat}`}`;
@@ -520,9 +558,11 @@ async function draw() {
 
   // The Play or Pause button, the speeds and the mini player: what they show now.
   function showPlayer() {
+    if (!play) return;
     const one = phase === "playing" ? play.beats[beat] : null;
     player.paint({
-      playing: phase === "playing" && running,
+      // The one button says Pause while something moves by itself: the replay, or Auto next counting down.
+      playing: (phase === "playing" && running) || (next.auto.counting && !next.auto.paused),
       step: one ? BOXES.find((box) => box.id === one.box).name : phase === "ended" ? `${pageName(page)}: ${verdict().word}` : pageName(page),
       share: phase === "ended" ? 1 : one ? (beat + beatShare()) / play.beats.length : 0,
       time: clock.textContent,
@@ -538,13 +578,38 @@ async function draw() {
     evidence.replaceChildren(phase === "ended" ? result : edit, endpoint);
   }
 
-  const button = (label, look, onPress) => {
-    const one = el("button", { type: "button", class: look === "main" ? "button" : "quiet-button", text: label });
-    one.addEventListener("click", onPress);
-    return one;
-  };
+  // ---- The next step (next-step.js): what the one button says at this moment, and the line beside it.
+  //   a page is selected, not started   "Play this page"
+  //   it plays                          no button: "Playing", with Pause
+  //   it has ended                      "Play the next page", with that page's name in small words
+  //   the last page has ended           "Back to the first page". Auto next stops here
+  // `shownAtEnd` is true when the page was put on the screen at its end, with nothing played.
+  let shownAtEnd = false;
+  function showNext() {
+    const words = WORDS.step;
+    const [place, all] = [pages.indexOf(page) + 1, pages.length];
+    const after = pages[place % all];
+    const isLast = place === all;
+    const isTurn = phase === "before";
+    document.documentElement.dataset.turn = String(isTurn);
+    if (phase === "before") next.show({ label: WORDS.play, press: start, turn: true, what: words.ready(pageName(page)), does: words.starts });
+    else if (phase === "playing") next.show({ label: null, playing: true, paused: !running, what: running ? words.playing : words.paused });
+    else if (phase === "ended") {
+      const score = { label: WORDS.score(all), href: `${OVERVIEW}#score` };
+      const onward = () => choose(after.page, { autoplay: true, byPress: true });
+      next.show({ label: isLast ? WORDS.first : WORDS.next, sub: pageName(after), press: onward, others: [score], what: shownAtEnd ? words.shown(place, all) : words.ended(place, all), does: isLast ? words.last : words.runs(pageName(after)), last: isLast });
+    } else next.show({ label: null, what: words.loading });
+    showPlayer();
+    player.place();
+  }
 
-  // At rest: nothing has played. The one main button plays the page.
+  // Where the visitor is: the small row under the picker, and the word "played" on a page seen to its end.
+  function showWhere() {
+    where.textContent = WORDS.where(pages.indexOf(page) + 1, pages.length, played.size);
+    for (const pick of picks) pick.querySelector(".page-pick-played").hidden = !played.has(pick.dataset.page);
+  }
+
+  // At rest: nothing has played. The next-step button plays the page.
   function rest() {
     running = false;
     beat = -1;
@@ -552,9 +617,9 @@ async function draw() {
     setPhase("before");
     againButton.hidden = true;
     say(`${pageName(page)}: ${countOf([play.first, play.again, ...play.calls].length, "recording")} of real models, ready to play.`);
-    actions.replaceChildren(el("div", { class: "now-buttons" }, button(WORDS.play, "main", start)));
     showEvidence();
     show(true);
+    showNext();
   }
 
   function start() {
@@ -564,12 +629,12 @@ async function draw() {
     held = 0;
     now = play.beats[0].from;
     setPhase("playing");
-    actions.replaceChildren();
     againButton.hidden = false;
     say(lineOf(play.beats[0]));
     showEvidence();
     resume();
     show(true);
+    showNext();
   }
 
   // The replay's clock. Each tick moves the beat on. A beat that is over gives way to the next.
@@ -600,31 +665,34 @@ async function draw() {
     requestAnimationFrame(step);
   }
 
-  // The end: every box shows how it ended, the line says how the page did, and the way on is offered.
-  function finish() {
+  // The end: every box shows how it ended, the line says how the page did, and the next-step
+  // button leads on to the next page. `unplayed` is true when the page is only shown at its
+  // end (an address that opens a box, or reduced motion when the page opens).
+  function finish({ unplayed = false } = {}) {
     running = false;
     now = play.end;
+    shownAtEnd = unplayed;
     setPhase("ended");
     againButton.hidden = false;
     say(verdict().line);
-    const next = pages[(pages.indexOf(page) + 1) % pages.length];
-    const score = el("a", { class: "button", href: `${OVERVIEW}#score` }, WORDS.score(pages.length), icon("arrow-right"));
-    const nextButton = button(WORDS.next, "quiet", () => choose(next.page, { autoplay: true, byPress: true }));
-    nextButton.title = pageName(next);
-    actions.replaceChildren(el("div", { class: "now-buttons" }, score, nextButton));
+    if (!unplayed) played.add(page.page);
+    showWhere();
     showEvidence();
     show(true);
+    showNext();
   }
 
   // The Play or Pause button, beside the line or in the mini player. Before a page has
   // played, and after it has ended, it plays the page from its start.
   function toggle() {
     if (!play) return;
+    // While Auto next counts down to its press, the button pauses that countdown.
+    if (next.auto.counting) return next.togglePause();
     if (phase !== "playing") return start();
     if (running) running = false;
     else resume();
     status.textContent = WORDS.status[running ? "playing" : "paused"];
-    showPlayer();
+    showNext();
   }
   againButton.addEventListener("click", start);
 
@@ -648,11 +716,11 @@ async function draw() {
   // The small control under the picker: which of the page's runs with tips plays.
   function showRepeats() {
     const buttons = page.repeats.map((one) => {
-      const pick = el("button", { type: "button", class: "quiet-button situation-own-button repeat-pick", "aria-pressed": String(one.repeat === repeat) }, el("span", { text: WORDS.repeat(one.repeat) }), passMark(one.passed_with_tips), el("span", { class: "repeat-pick-word", text: one.passed_with_tips ? WORDS.passed : WORDS.notPassed }));
+      const pick = el("button", { type: "button", class: "quiet-button scenario-own-button repeat-pick", "aria-pressed": String(one.repeat === repeat) }, el("span", { text: WORDS.repeat(one.repeat) }), passMark(one.passed_with_tips), el("span", { class: "repeat-pick-word", text: one.passed_with_tips ? WORDS.passed : WORDS.notPassed }));
       pick.addEventListener("click", () => choose(page.page, { wanted: one.repeat, autoplay: true, byPress: true }));
       return pick;
     });
-    own.replaceChildren(ownLabel, ...buttons);
+    own.replaceChildren(where, ownLabel, ...buttons);
   }
 
   // Choose a page, load its runs, and then: play it, show it as it ended, or leave it at rest.
@@ -666,11 +734,13 @@ async function draw() {
     now = BEFORE;
     picks.forEach((pick) => pick.setAttribute("aria-pressed", String(pick.dataset.page === page.page)));
     showRepeats();
+    showWhere();
+    shownAtEnd = false;
     document.title = `spec-rl: ${pageName(page)}`;
     if (byPress) history.replaceState(null, "", addressOf());
     setPhase("loading");
     say(WORDS.loading);
-    actions.replaceChildren();
+    showNext();
     evidence.replaceChildren();
     againButton.hidden = true;
     apartNote.hidden = true;
@@ -694,10 +764,10 @@ async function draw() {
     apartNote.hidden = !apartWords;
     apartNote.textContent = apartWords ?? "";
     showRecordingLabel();
-    if (ended) finish();
+    if (ended) finish({ unplayed: true });
     else if (autoplay) start();
     else rest();
-    if (byPress) line.focus({ preventScroll: true });
+    if (byPress && !next.holdsFocus) line.focus({ preventScroll: true });
   }
 
   // ---- The start, and the addresses.
@@ -710,7 +780,7 @@ async function draw() {
     if (ON_OVERVIEW.includes(hash)) location.replace(`${OVERVIEW}#${hash}`);
     else if (hash === "pages") pagesNav.scrollIntoView({ block: "start" });
     else if (STEP_BOXES[step - 1] && play) {
-      if (phase === "before") finish();
+      if (phase === "before") finish({ unplayed: true });
       if (pressedBox !== STEP_BOXES[step - 1]) pressBox(STEP_BOXES[step - 1]);
     }
   }
@@ -718,7 +788,10 @@ async function draw() {
   const asked = new URLSearchParams(location.search);
   const oldStep = STEP_BOXES[Number(/^#step-(\d+)$/.exec(location.hash)?.[1]) - 1] ?? null;
   const askedBox = BOXES.some((box) => box.id === asked.get("box")) ? asked.get("box") : oldStep;
-  await choose(asked.get("page") ?? pages[0].page, { wanted: asked.get("repeat"), ended: Boolean(askedBox) });
+  // With no page in the address the first page starts at once. With reduced motion it does
+  // not start by itself: it is shown at its end. A page the address names waits for its press.
+  const named = asked.has("page");
+  await choose(asked.get("page") ?? pages[0].page, { wanted: asked.get("repeat"), ended: Boolean(askedBox) || (!named && reducedMotion.matches), autoplay: !named && !askedBox });
   if (askedBox) pressBox(askedBox);
   route();
   window.addEventListener("hashchange", route);

@@ -1,6 +1,6 @@
-// The steps of a situation's story, kept without a picture of their own (task 010).
+// The steps of a scenario's story, kept without a picture of their own (task 010).
 //
-// Each situation tells its story in a few steps: "the page changes", "the routine notices",
+// Each scenario tells its story in a few steps: "the page changes", "the routine notices",
 // "the agent rewrites". Until task 010 each step was a numbered key in a strip. The chain
 // replaced the strip, so this file only keeps the steps and their states. They still matter:
 //   - while a recording plays, the step that has just started gives the line above the chain
@@ -8,7 +8,7 @@
 //   - a fast step is held on the screen long enough to read that sentence (`holdOf`)
 //   - an opened box shows the longer words of its steps, with the words that can be pressed
 //
-// A situation gives its steps as a list. Each step is:
+// A script gives its steps as a list. Each step is:
 //   word     one word that names it: "asks"
 //   who      who does it, in a word or two
 //   plain    one plain sentence, for the line above the chain
@@ -47,7 +47,7 @@ export const boxOfStep = (step) => (step.box !== undefined ? step.box : (BOX_OF_
 export function makeStory({ onChange, onReach }) {
   let steps = [];
   let current = -1; // the newest step that has been reached
-  let pressed = null; // the step that is on now, for a situation's own script
+  let pressed = null; // the step that is on now, for a scenario's own script
 
   const make = (definition, index) => ({ endsAs: "done", parts: [], ...definition, index, state: "none" });
   const settle = (step) => {
@@ -108,7 +108,7 @@ export function makeStory({ onChange, onReach }) {
       onReach?.(steps[index]);
       onChange();
     },
-    // The player has stopped (the situation waits for the visitor): the running step has ended.
+    // The player has stopped (the recording waits for the visitor): the running step has ended.
     settle() {
       if (steps[current]) settle(steps[current]);
       onChange();

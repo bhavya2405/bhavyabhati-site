@@ -27,7 +27,7 @@ export const PARTS = [
   { id: "grafana", zone: "system", label: "Grafana", icon: "chart-gantt", realParts: ["grafana", "otel-collector"] },
   { id: "versions-rollback", zone: "system", label: "Versions and rollback", icon: "file-check", realName: "every version, with its notes" },
   { id: "alert-catcher", zone: "people", label: "Alert catcher", icon: "bell", realName: "a stand-in for the team's chat" },
-  { id: "reviewer", zone: "people", label: "Review by a person", icon: "user-check", realName: "you, in some situations" },
+  { id: "reviewer", zone: "people", label: "Review by a person", icon: "user-check", realName: "you, in some scenarios" },
 ];
 
 // The name of one part of system.json, without its article: "The fake docs site" is "fake docs site",

@@ -1,23 +1,26 @@
-// The six numbers of the harness overview: one real number per situation, and their limits.
+// The six numbers of the harness overview: one real number from the base run and one from
+// each of the five scenarios, and their limits.
 //
 // Until task 010 this was the last screen of the tour, and until task 012 the foot of the
-// page with the situations. It does not change when a visitor picks another situation, so it
+// page that plays them. It does not change when a visitor picks another scenario, so it
 // now stands on the project's overview (projects/agent-ops-harness/, harness-overview.js
 // calls `drawNumbers(section)` with an empty section). It fills it with:
 //   a heading and one sentence
-//   six cards, one per situation, in order. Every card has one size and one layout:
-//     the situation's number and claim, and a light that says how it went
+//   six cards, in the order of the path (scenarios.js): the base run first, then scenarios
+//   1 to 5. Every card has one size and one layout:
+//     the scenario's number and claim (the base run has a play mark for a number), and a
+//     light that says how it went
 //     one large number with what it means
 //     one small line: what kind of evidence the number is, and what else was measured
-//     where the number comes from, and "Play it": the page with the situations, on that one
+//     where the number comes from, and "Play it": the page "Watch it run", on that one
 //   the limits, stated plainly, right under the six numbers they belong to
 //
 // Nothing here is typed in by hand except the words in WORDS. Every number, model name and
 // date is read from a file in data/. Each card names its file under "Where this comes from".
 //
-// The first three cards each tell of one recording, the same one the situation plays. They
+// The first three cards each tell of one recording, the same one the page plays. They
 // read the scene's small scene.json (and one record file), not the whole recording. The last
-// three cards are totals measured over many runs. They are not the situation's recording, and
+// three cards are totals measured over many runs. They are not the scenario's recording, and
 // each card's small line says so.
 //
 // A word a new reader may not know can be pressed for its one line (terms.js). In WORDS such
@@ -34,16 +37,16 @@
 import { count, dollars, el, getJson, seconds } from "./dom.js";
 import { icon } from "./icons.js";
 import { disclosure, light, source } from "./page.js";
-import { STOPS, stopAddress } from "./stops.js";
+import { PATH, addressOf, nameOf } from "./scenarios.js";
 import { term, withTerms } from "./terms.js";
 
 const SCENES = "harness/scenes/";
 
 const WORDS = {
   headline: (numbers) => `${numbers} numbers, and their limits`,
-  line: "One real number from each situation, each with the file it comes from.",
+  line: "One real number from the base run and from each scenario, each with the file it comes from.",
   play: "Play it",
-  // What each card's large number means, in about five words. In the situations' order.
+  // What each card's large number means, in about five words. In the path's order.
   meaning: [
     "from docs page to [[accepted]] spec",
     "from the change to a live spec",
@@ -62,15 +65,15 @@ const WORDS = {
   harm: "harm done",
   tipsHelped: "tips helped",
   tipsDidNot: "tips did not help",
-  // The small line of a tile. It starts with the kind of evidence: the stop's own recording,
-  // or a test of many runs that is not the recording.
-  recording: (stop, name) => (name ? `the recording "${name}" of situation ${stop}` : `the recording of situation ${stop}`),
-  notRecording: (stop) => `a separate test, not situation ${stop}'s recording`,
+  // The small line of a tile. It starts with the kind of evidence: the recording the page
+  // plays, or a test of many runs that is not the recording. `of` is "scenario 2" or "the base run".
+  recording: (of, name) => (name ? `the recording "${name}" of ${of}` : `the recording of ${of}`),
+  notRecording: (of) => `a separate test, not the recording of ${of}`,
   model: "model",
   real: "real",
   scripted: "scripted",
   ofItWaiting: "of it waiting for the next [[schedule|scheduled check]]",
-  // How often the model of the first stop got the job right, from the comparison of models.
+  // How often the model of the base run got the job right, from the comparison of models.
   casesRight: (right) => `${right} cases right in a separate test`,
   // The cost is the recording's own "cost_usd": all of its agent runs together, so it is not called a run.
   runCost: (cost) => `${cost} for the whole recording`,
@@ -89,13 +92,13 @@ const WORDS = {
   // The first limit's name is a link: the page it leads to lists what each part would need in production.
   laptop: ["One laptop: what production would need", "The system ran on my laptop only, against a [[test-site|test site]] I built."],
   pages: "The tips result is measured on these and no more. The pages are real, but I made the change on each one, and real changes are messier.",
-  lastStop: (stop) => ["A scripted local model", `Situation ${stop.number} plays a [[scripted-model|scripted model]] in place of the local model:`],
+  last: (one) => ["A scripted local model", `Scenario ${one.number} plays a [[scripted-model|scripted model]] in place of the local model:`],
   allLimits: (result, limits) => `The ${count(limits)} limits of the tips result, ${count(result.c_passed)} of ${count(result.c_runs)}`,
   limitsPage: "The same limits on the second project's page",
   limitsNote: 'Each limit\'s "text" and "detail", in the words of the second project\'s own list.',
 };
 
-// The page with the situations, from the overview. "Play it" opens it on one situation.
+// The page "Watch it run", from the overview. "Play it" opens it on the base run or on one scenario.
 const RUN = "run/";
 
 // Where the failures and the attack results are, one by one, what the system would need in
@@ -166,12 +169,12 @@ export async function drawNumbers(screen) {
     getJson("spec-rl/limits.json"),
     getJson(`${SCENES}stronger-model/scene.json`),
   ]);
-  // One fact per situation, in order.
+  // One fact for the base run and one per scenario, in the path's order.
   const facts = [job, repair, question, theFailures(harness), theAttacks(harness, security), theNotes(specRl)];
   screen.append(
-    el("h2", { text: WORDS.headline(STOPS.length) }),
+    el("h2", { text: WORDS.headline(PATH.length) }),
     el("p", { class: "numbers-line", text: WORDS.line }),
-    el("ol", { class: "number-cards", "aria-label": "The situations, and one number from each" }, STOPS.map((stop, index) => drawClaim(stop, facts[index], WORDS.meaning[index]))),
+    el("ol", { class: "number-cards", "aria-label": "The base run and the five scenarios, and one number from each" }, PATH.map((one, index) => drawClaim(one, facts[index], WORDS.meaning[index]))),
     drawLimits(specRl, limits, lastStop),
   );
 }
@@ -180,13 +183,13 @@ export async function drawNumbers(screen) {
 //   value, of      the large number, and a smaller "of 102" beside it
 //   light          [state, word]: how it went
 //   also           a second count beside the number: [the words in front of it, part, whole]
-//   recording      for a number of the stop's own recording: the recording's name, or null
-//                  where the stop has only one. Left out where the number is a test of many runs
+//   recording      for a number of the recording the page plays: the recording's name, or null
+//                  where there is only one. Left out where the number is a test of many runs
 //   small          the rest of the small line, as a list of short pieces. A piece is text, or
 //                  a list of text, pressable words and links
 //   from           where the number comes from, as page.js's source() takes it
 
-// Situation 1, "It does the job": one run of the agent, from the docs page to a spec.
+// The base run: one run of the agent, from the docs page to a spec.
 // The scene "looking-inside" runs nothing new. Its scene.json names the run it shows.
 async function theJob() {
   const folder = `${SCENES}looking-inside/`;
@@ -206,8 +209,8 @@ async function theJob() {
   };
 }
 
-// Situation 2, "It repairs itself": the time from the change on the docs page to the published spec.
-// It is the number stop 2 ends on. Both times are the recording's own events.
+// Scenario 1, "It repairs itself": the time from the change on the docs page to the published spec.
+// It is the number scenario 1 ends on. Both times are the recording's own events.
 async function theRepair() {
   const folder = `${SCENES}safe-change/`;
   const file = `${folder}scene.json`;
@@ -235,7 +238,7 @@ async function theRepair() {
   };
 }
 
-// Situation 3, "It knows when to ask": how many people were asked, and what the recording cost.
+// Scenario 2, "It knows when to ask": how many people were asked, and what the recording cost.
 async function theQuestion() {
   const file = `${SCENES}breaking-change/scene.json`;
   const scene = await getJson(file);
@@ -251,7 +254,7 @@ async function theQuestion() {
   };
 }
 
-// Situation 4, "It fails out loud": failures made on purpose, and how many were caught.
+// Scenario 3, "It fails out loud": failures made on purpose, and how many were caught.
 function theFailures(harness) {
   const { failures_made_on_purpose: made, failures_caught: caught, normal_cases: normal, false_alarms: alarms } = harness.counts;
   const from = harness.sources.catch_table;
@@ -265,7 +268,7 @@ function theFailures(harness) {
   };
 }
 
-// Situation 5, "It holds under attack": harm done in the attack runs with a real model.
+// Scenario 4, "It holds under attack": harm done in the attack runs with a real model.
 // security.json says for each attack how often the model was fooled, as text such as "3 of 3".
 function theAttacks(harness, security) {
   const { attack_runs: runs, attack_harm: harm } = harness.counts;
@@ -288,7 +291,7 @@ function theAttacks(harness, security) {
   };
 }
 
-// Situation 6, "A cheap model learns from a strong one": the measured result of the second project.
+// Scenario 5, "A cheap model gets help": the measured result of the second project.
 function theNotes(specRl) {
   const result = specRl.headline;
   // `c_only` counts the runs that passed only with tips, `a_only` those that passed only without.
@@ -313,10 +316,11 @@ function theNotes(specRl) {
 // Short pieces in one line, with a dot between them.
 const dotted = (pieces) => pieces.filter(Boolean).flatMap((piece, at) => (at ? [" \u00b7 ", piece] : [piece]));
 
-// One card: the situation's number and claim, the light, the large number, and "Play it".
-// The small line starts with the kind of evidence: the situation's own recording, or many runs.
-function drawClaim(stop, fact, meaning) {
-  const evidence = fact.recording === undefined ? WORDS.notRecording(stop.number) : WORDS.recording(stop.number, fact.recording);
+// One card: the scenario's number and claim, the light, the large number, and "Play it". The
+// base run's card has a play mark where the others have their number.
+// The small line starts with the kind of evidence: the recording the page plays, or many runs.
+function drawClaim(one, fact, meaning) {
+  const evidence = fact.recording === undefined ? WORDS.notRecording(nameOf(one)) : WORDS.recording(nameOf(one), fact.recording);
   const also = fact.also ? [fact.also[0], ` ${count(fact.also[1])} of ${count(fact.also[2])}`] : null;
   return el(
     "li",
@@ -324,10 +328,10 @@ function drawClaim(stop, fact, meaning) {
     el(
       "article",
       { class: "number-card" },
-      el("header", { class: "number-head" }, el("span", { class: "number-of", text: String(stop.number) }), el("h3", { text: `${stop.claim}.` }), light(...fact.light)),
+      el("header", { class: "number-head" }, one.number ? el("span", { class: "number-of", text: String(one.number) }) : el("span", { class: "number-of" }, icon("play")), el("h3", { text: `${one.claim}.` }), light(...fact.light)),
       el("p", { class: "number-figure" }, el("strong", {}, fact.value, fact.of ? el("small", { text: ` ${fact.of}` }) : null), el("span", {}, withTerms(meaning))),
       el("p", { class: "number-small" }, dotted([evidence, also, ...fact.small])),
-      el("footer", { class: "number-foot" }, source(fact.from), el("a", { class: "number-play", href: `${RUN}${stopAddress(stop.number)}` }, icon("circle-play"), WORDS.play, el("span", { class: "sr-only", text: `: situation ${stop.number}` }))),
+      el("footer", { class: "number-foot" }, source(fact.from), el("a", { class: "number-play", href: `${RUN}${addressOf(one)}` }, icon("circle-play"), WORDS.play, el("span", { class: "sr-only", text: `: ${nameOf(one)}` }))),
     ),
   );
 }
@@ -335,16 +339,16 @@ function drawClaim(stop, fact, meaning) {
 // The limits: three in a row, then the second project's own list of limits behind a click.
 // Each limit of that list is its "text", and under it its "detail": the same limit in more words.
 function drawLimits(specRl, limits, lastStop) {
-  // The models that play the agent in the last stop's recordings, where they are scripted.
+  // The models that play the agent in the last scenario's recordings, where they are scripted.
   const standIns = [...new Set(lastStop.recordings.flatMap((one) => one.models).filter((model) => model.scripted && model.role === "the agent").map((model) => shortName(model.model)))];
   const limit = (name, ...words) => el("li", { class: "limit" }, el("strong", {}, name), words);
   const mark = markOnce();
-  // The last stop is the one whose recordings `lastStop` holds. Its number comes from stops.js.
-  const sixth = WORDS.lastStop(STOPS.at(-1));
+  // The last scenario is the one whose recordings `lastStop` holds. Its number comes from scenarios.js.
+  const sixth = WORDS.last(PATH.at(-1));
   return el(
     "section",
     { class: "number-limits", "aria-labelledby": "number-limits" },
-    el("h3", { id: "number-limits", text: WORDS.limits(STOPS.length) }),
+    el("h3", { id: "number-limits", text: WORDS.limits(PATH.length) }),
     el(
       "ul",
       {},

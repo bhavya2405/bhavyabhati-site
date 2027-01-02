@@ -400,7 +400,7 @@ async function draw() {
           file: FILE,
           note: `${count(parts.length)} is the number of entries in "parts". The ready-made ones are ${parts.filter((part) => READY_MADE.has(part.id)).map((part) => shortName(part.name)).join(", ")}: I marked them from what each part's text says. ${count(hosted.length)} is the number of pieces in "where_it_runs" that run as "${HOSTED}". ${count(limits.length)} is the number of entries in its "known_limits".`,
         }),
-        el("p", { class: "note-line" }, el("span", {}, "Nothing plays on this page. ", el("a", { href: "../run/", text: "The six situations show this system at work." }))),
+        el("p", { class: "note-line" }, el("span", {}, "Nothing plays on this page. ", el("a", { href: "../run/", text: "The base run and the five scenarios show this system at work." }))),
       ),
     ),
     el(

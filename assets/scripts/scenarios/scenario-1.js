@@ -1,4 +1,4 @@
-// Stop 2: "It repairs itself."
+// Scenario 1: "It repairs itself." (It was stop 2 of the tour, and number 2 of six until task 014b.)
 //
 // In the recording, one optional field is added to the docs page, and then nothing is done by
 // hand. A schedule runs the repair routine every minute. Its next check finds the change, the
@@ -9,11 +9,11 @@
 //   step 0  start the schedule. Its first check finds no change, and calls no AI.
 //   step 1  add the field. About a minute later the next check finds it and repairs the spec.
 //
-// The situation starts empty (task 011): nothing of the recording is shown before the visitor
+// The scenario starts empty (task 011): nothing of the recording is shown before the visitor
 // presses. The first button plays step 0, the schedule's first quiet check. The second plays
 // step 1, the change and its repair.
 //
-// What is on the simple map: the docs page and the agent of stop 1, and four parts that are
+// What is on the simple map: the docs page and the agent of the base run, and four parts that are
 // new here: the repair routine, the API, the published spec and the alerts (the team's channel).
 // That is six parts, the most a stop shows. The story is six keys.
 // The card the team gets is one press away ("Show the chat card" at the ending, or the Alerts part).
@@ -28,12 +28,12 @@
 // words in WORDS are written here. A word in [[double brackets]] can be pressed for its one
 // line (terms.js).
 //
-// `stage` is made in tour.js, which lists what it can do. stop-3.js is the pattern for a stop
+// `stage` is made in tour.js, which lists what it can do. scenario-2.js is the pattern for a stop
 // that waits for an answer.
 //
 // One front-end idea used here: `document.documentElement` is the page's <html> element. The
-// script puts the class "stop-2" on it, so the rules in styles/stops/stop-2.css (which all start
-// with .stop-2) apply on this stop and on no other.
+// script puts the class "scenario-1" on it, so the rules in styles/scenarios/scenario-1.css (which all start
+// with .scenario-1) apply on this stop and on no other.
 
 import { dollars, seconds } from "../dom.js";
 import { nth } from "../views/shared.js";
@@ -95,30 +95,30 @@ const WORDS = {
   // A part's line: on the map while the part is new (`is`), and in the panel when it is pressed
   // (`says`). The agent and the API keep the lines every stop shares (simple-map.js).
   parts: {
-    // `laterStop1` is true when the recording of stop 1 was made after this one: then its page has
+    // `laterStop1` is true when the recording of the base run was made after this one: then its page has
     // a renamed field, and its version number is higher.
-    docs: (fact) => `A made-up [[vendor]]'s page about its [[api|API]], on my [[test-site|test site]]. In this recording I add one optional field to it: ${fact.field}.${fact.laterStop1 ? " Situation 1 plays a later recording, where situation 3's rename is already on the page." : ""}`,
+    docs: (fact) => `A made-up [[vendor]]'s page about its [[api|API]], on my [[test-site|test site]]. In this recording I add one optional field to it: ${fact.field}.${fact.laterStop1 ? " The base run plays a later recording, where scenario 2's rename is already on the page." : ""}`,
     routine: (fact) => `[[repair-routine|Plain code]], no AI, started every minute here by a [[schedule]]. Its check before the change found the page's text the same, by its [[fingerprint]]: it called no AI and cost ${fact.checkCost}.`,
     publishedIs: "The live spec, not a draft.",
     // `version` is the version this recording has published by now, if it has published one (simple-map.js).
     published: (fact, version) =>
-      `The [[published-spec|live spec]], the one other programs would use: here a file on my laptop. Each publish gives it a new number: ${fact.versionBefore} before the change${version ? `, ${version} after` : ""}.${fact.laterStop1 ? " Situation 1 plays a later recording, so its number is higher." : ""}`,
+      `The [[published-spec|live spec]], the one other programs would use: here a file on my laptop. Each publish gives it a new number: ${fact.versionBefore} before the change${version ? `, ${version} after` : ""}.${fact.laterStop1 ? " The base run plays a later recording, so its number is higher." : ""}`,
   },
   ended: "[[safe-change|Old requests still work]], so the [[rules]] published it. Nobody was asked.",
   endedOtherwise: "The recording has ended.",
   // Most of the time is the wait for the next check, so the wait is named beside the whole.
   took: (fact) => `from change to spec, ${fact.wait} of it waiting, for ${fact.repairCost}`,
   nobodyAsked: "nobody asked",
-  more: { alert: "Show the chat card", again: "Play it again" },
+  more: { alert: "Show the chat card" },
 };
 
 // The two actions of the recording, by their place in it.
 const START_THE_SCHEDULE = 0;
 const ADD_THE_FIELD = 1;
 
-export default async function stop2(stage) {
-  document.documentElement.classList.add("stop-2");
-  // Stop 1 plays one run out of the rename's recording. Only its date is needed here, so none of its records are loaded.
+export default async function scenario1(stage) {
+  document.documentElement.classList.add("scenario-1");
+  // The base run plays one run out of the rename's recording. Only its date is needed here, so none of its records are loaded.
   const [scene, rename] = await Promise.all([stage.loadScene("safe-change"), stage.loadScene("breaking-change", { only: [] })]);
   const recording = scene.recordings[scene.info.recordings[0].recording];
 
@@ -154,7 +154,8 @@ export default async function stop2(stage) {
     { ...publishes(WORDS.steps.publishes(fact)), plain: "The routine publishes the new spec and tells the team with a card.", parts: ["routine", "spec", "alerts"] },
   ].map((step) => ({ ...step, hold: HOLD_MS }));
 
-  // The situation starts empty. Every "Play it again" starts it empty again.
+  // The scenario starts empty. "Play it again" is the page's own button: it starts this
+  // script afresh, so the loop below goes round once.
   for (;;) {
     // Before the visitor acts: nothing has happened. One line, one button.
     stage.use(recording);
@@ -202,12 +203,8 @@ export default async function stop2(stage) {
     await stage.end({
       words: publishedAlone ? WORDS.ended : WORDS.endedOtherwise,
       figure: publishedAlone ? stage.figure(seconds(publishedAt - recording.steps[ADD_THE_FIELD].from), WORDS.took(fact)) : null,
-      more: [
-        { label: WORDS.more.alert, open: "alert-catcher" },
-        { key: "again", label: WORDS.more.again },
-      ],
+      more: [{ label: WORDS.more.alert, open: "alert-catcher" }],
     });
-    // "Play it again" is the only button that comes back here. The loop goes round again.
   }
 }
 

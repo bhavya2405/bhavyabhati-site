@@ -206,7 +206,9 @@ export const TERMS = {
 
   // ---- This site
   recording: { group: "site", word: "recording", line: "What this site plays: the system really ran on my laptop, and everything it did was saved. Nothing runs live while you watch, and where the model was scripted the page says so." },
-  clock: { group: "site", word: "recorded time", line: "The recording's own clock, in seconds, counted from your press: how long it really took. A long quiet wait is run through fast, and the speed beside the clock says how much faster the rest plays." },
+  "base-run": { group: "site", word: "base run", line: "One plain run of the agent, with nothing going wrong. The page \"Watch it run\" plays it first, by itself." },
+  scenario: { group: "site", word: "scenario", line: "One thing done to the system in a recording, to show how it answers: a field is added, a worker is killed, an attack is planted. The scenarios play after the base run." },
+  clock: { group: "site", word: "recorded time", line: "The recording's own clock, in seconds, counted from its start: how long it really took. A long quiet wait is run through fast, and the speed beside the clock says how much faster the rest plays." },
   task: { group: "site", word: "task", line: "One numbered piece of work in a project's build. A task number beside a result names the task that measured it." },
   source: { group: "site", word: "where this comes from", line: "The file of this site's data that a number was read from, with the task that measured it and its date. Nothing on a page is typed in by hand." },
 };

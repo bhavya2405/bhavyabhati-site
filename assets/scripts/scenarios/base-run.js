@@ -1,24 +1,33 @@
-// Stop 1: "It does the job."
+// The base run: one plain run of the agent, with nothing going wrong.
 //
-// The first stop, and the simplest. The visitor starts one run of the agent and sees its whole
-// job: a docs page goes in, the agent reads it with a real browser, the model writes an API
-// spec, code checks the spec, and code accepts it when the model hands it in.
+// It is what "Watch it run" plays by itself when a visitor arrives (task 014b). Until then it
+// was the first of six numbered items, "It does the job". It is not a scenario: nothing is
+// done to the system in it. A docs page goes in, the agent reads it with a real browser, the
+// model writes an API spec, code checks the spec, and code accepts it when the model hands it in.
 //
 // The scene is "looking-inside". It runs nothing new: scene.js cuts one real run out of the
-// longer recording that situation 3 plays, and gives it here as the recording "one-run". The
+// longer recording that scenario 2 plays, and gives it here as the recording "one-run". The
 // page says so once, under "About this recording". Nothing else here speaks of that longer
 // recording: what is on the page is this one run (task 011).
 //
-// One run of the agent has no heal loop around it, so it plays inside `Agent writes`: only
-// that box of the chain lights, it opens by itself, and its five steps play one after the
-// other at level 2 (loop-chain.js). The page's line says that nothing on the docs page changed.
+// One run of the agent has no heal loop around it. On the chain it uses three of the ten
+// boxes, each lit by its own recorded event (loop-chain.js, `baseRunAt`):
+//   Docs page      the input, from the start. Done when the browser has read it
+//   Agent writes   working, then done. It opens by itself, and the run's five steps play
+//                  under it, one after the other, at level 2
+//   Code checks    done when the run's own check step and accept step have passed
+// The other seven boxes are stages of the loop. A single run does not have them, so they are
+// not marked as reached: they say "used in the scenarios".
+//
+// The page starts this script's run at once. With reduced motion, and for an address that
+// opens one of its boxes or parts, the run is shown at its end instead (`stage.atEnd`).
 //
 // Every step, time and name is read from the run's own record. Which tools a model call asked
 // for is read from it too: the tool steps that follow the call. Which parts a step touches is
 // read from the recording: from the dots it sends (scene.js works those out). Only the plain
 // words in WORDS are written here.
 //
-// `stage` is made in tour.js, which lists what it can do.
+// `stage` is made in harness.js, which lists what it can do.
 //
 // Front-end ideas used here, in plain words:
 // - `element.dataset.state = "done"` writes the attribute data-state="done" on the element.
@@ -40,29 +49,28 @@ const LATE_MS = 520;
 
 const WORDS = {
   // One run of the agent, on its own: the line says so, and that nothing on the page changes.
-  before: "One run of the [[agent|AI agent]]: it reads a [[docs-page|docs page]] and writes the [[spec|API spec]]. Nothing on the page changes.",
-  action: "Play the run",
-  // The recording's honest line, behind "Show what was recorded": which run this is, which of the
-  // longer recording's runs, and why it is shown here first and again at stop 3.
-  // Said once, under "About this recording": this run is taken from the rename recording.
-  note: (run, place, all) => `[[run|Run ${run.run}]] of the agent (${modelName(run)}). This situation has no recording of its own yet: the run is taken from the rename recording that situation 3 plays, the ${place} of its ${all} runs.`,
+  before: "The base run: one run of the [[agent|AI agent]]. It reads a [[docs-page|docs page]] and writes the [[spec|API spec]], and nothing goes wrong.",
+  action: "Play the base run",
+  // The recording's honest line, behind "About this recording": which run this is, and which of
+  // the longer recording's runs. Said once there: this run is taken from the rename recording.
+  note: (run, place, all) => `[[run|Run ${run.run}]] of the agent (${modelName(run)}). The base run has no recording of its own yet: the run is taken from the rename recording that scenario 2 plays, the ${place} of its ${all} runs.`,
   // The words under the three worlds of the full map, for this stop.
   story: { world: "a docs page", system: "the agent writes a spec", people: "nobody is told or asked" },
-  playing: "One run of the agent. Nothing on the docs page changes.",
+  // The line when the run starts: what the visitor is watching. The steps' own sentences follow.
+  playing: "The base run: one run of the agent, and nothing goes wrong. It uses three of the boxes, and the scenarios bring the rest to life.",
   // "Accepted" is not "right": the line says what code checked here. Whether the spec is right is
-  // not in this one recording.
-  ended: "Code checked the spec's form and [[accepted]] it. Whether it is right, only the API can say: the [[api-test|API test]], in the next situations.",
+  // not in this one recording. And it says why seven boxes stayed quiet.
+  ended: "Code checked the spec's form and [[accepted]] it. Whether it is right, only the [[api-test|API test]] can say: the base run uses three of the boxes, and the scenarios bring the rest to life.",
   endedOtherwise: "The run has ended.",
   // What the one number means: how much was read and written, and what the cost is for. All from the run's records.
   took: (page, spec, cost) => `from ${page} lines of docs to ${spec} lines of spec, for ${cost} of model calls`,
   // The docs page's line on this stop. The run was cut from a recording in which the page had just been changed.
   docs: () => "A [[vendor]]'s page about its [[api|API]], made up for my [[test-site|test site]].",
-  // The repair routine did start this run, and this stop does not play that part.
-  routine: "started this run: see situation 3",
+  // The repair routine did start this run, and the base run does not play that part.
+  routine: "started this run: see scenario 2",
   // The docs page's word on the simple map, before the agent has read it and after.
   unread: "not read yet",
   read: "read",
-  again: "Play it again",
   // Each step: who does it, one word for its key, one plain sentence for the panel, and the
   // longer words behind the panel's "More".
   // A key is a tool's own name. "model:" and a tool's name is a model call that asks for that tool.
@@ -117,7 +125,7 @@ const linesOf = (text) => (text ?? "").split("\n").filter((one) => one.trim()).l
 
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
-export default async function stop1(stage) {
+export default async function baseRun(stage) {
   const scene = await stage.loadScene("looking-inside");
   const recording = scene.recordings["one-run"];
   const run = recording.runs[0];
@@ -144,7 +152,7 @@ export default async function stop1(stage) {
   const validator = (project.stack?.packages ?? []).find((name) => name.includes("validator")) ?? null;
   const steps = readSteps(recording, run, openSpec, { ...sizes, validator });
 
-  // ---- What this stop adds to the map. The spec is what this run wrote: it opens as a sheet,
+  // ---- What the base run adds to the map. The spec is what this run wrote: it opens as a sheet,
   // from the top map and from the whole system below. The docs page says what was done to it.
   stage.simple({
     parts: [
@@ -210,32 +218,29 @@ export default async function stop1(stage) {
     stage.steps.set(steps);
   };
 
-  // Before the visitor acts: three parts, one line, one button.
+  // The run starts at once: the page presses this one button itself (harness.js, `run`).
   reset();
   stage.lit("all");
   stage.say(WORDS.before);
   await stage.ask([{ key: "go", label: WORDS.action }], { note });
 
-  // The visitor can play the run as often as they like.
-  for (;;) {
-    phase = "playing";
-    stage.say(WORDS.playing);
-    // A moment of the recording can put the agent's own word back ("working"). `lines` is
-    // called after every moment: the box is told its step again, and the line stays as it is.
-    await stage.play(0, { speed: RUN_SPEED, lines: () => void sayStep() });
+  phase = "playing";
+  stage.say(WORDS.playing);
+  // A moment of the recording can put the agent's own word back ("working"). `lines` is
+  // called after every moment: the box is told its step again, and the line stays as it is.
+  // With reduced motion, and for an address that opens a box or a part, nothing plays: the
+  // run is shown at its end.
+  await stage.play(0, { speed: RUN_SPEED, lines: () => void sayStep(), atOnce: stage.atEnd });
 
-    // The ending: what happened, and one number: how long the whole run took, from its record.
-    // The agent's box goes back to its own word: "done".
-    phase = "ended";
-    map.simple.setStatus("agent", null);
-    const answer = await stage.end({
-      words: accepted ? WORDS.ended : WORDS.endedOtherwise,
-      figure: stage.figure(seconds(run.data.seconds), WORDS.took(sizes.page, sizes.spec, stage.dollars(run.data.cost_usd))),
-      more: [{ key: "again", label: WORDS.again }],
-    });
-    if (answer !== "again") return;
-    reset();
-  }
+  // The ending: what happened, and one number: how long the whole run took, from its record.
+  // The agent's box goes back to its own word: "done". "Play it again" is the page's own
+  // button: it starts this script afresh.
+  phase = "ended";
+  map.simple.setStatus("agent", null);
+  await stage.end({
+    words: accepted ? WORDS.ended : WORDS.endedOtherwise,
+    figure: stage.figure(seconds(run.data.seconds), WORDS.took(sizes.page, sizes.spec, stage.dollars(run.data.cost_usd))),
+  });
 }
 
 // ---- The steps of the run, read from its record and the recording's moments.

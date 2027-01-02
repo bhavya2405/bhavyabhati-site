@@ -79,7 +79,7 @@ function withKnownWords(text, seen) {
 }
 
 // The groups of the catch table whose own name is the code's word for something: what each is, in
-// plain words (stop 4 of the tour uses the same words). The group's own name is on the pop-up of each of its cases.
+// plain words (scenario 3 uses the same words). The group's own name is on the pop-up of each of its cases.
 const GROUP_NAMES = {
   "Drift detection": "Noticing a changed page",
   Diagnosis: "Naming the change",
@@ -353,7 +353,7 @@ function drawCatch(table) {
     const shown = rows.filter(matches);
     const visible = state.all ? shown : shown.slice(0, FIRST_ROWS);
     body.replaceChildren(...visible.map((row) => lines.get(row.id)));
-    // How many of the cases in sight sent a card, so the filter for cards adds up with the count on stop 4.
+    // How many of the cases in sight sent a card, so the filter for cards adds up with the count in scenario 3.
     const sent = count(shown.filter((row) => row.alerts > 0).length);
     shownLine.textContent = shown.length === rows.length ? `All ${count(rows.length)} cases: ${sent} sent the team a card.` : `${count(shown.length)} of ${count(rows.length)} cases match: ${sent} sent the team a card.`;
     none.hidden = shown.length > 0;
@@ -403,7 +403,7 @@ function drawCatch(table) {
   const section = el(
     "section",
     { class: "section", id: "catch" },
-    sectionHead("01", "The catch table: my test of every failure", ["One mark is one case. Press a mark or a row to open what its run recorded. ", el("a", { href: "../run/?stop=4", text: "The situation \"It fails out loud\"" }), " plays two of them on the chain."]),
+    sectionHead("01", "The catch table: my test of every failure", ["One mark is one case. Press a mark or a row to open what its run recorded. ", el("a", { href: "../run/?scenario=3", text: "Scenario 3, \"It fails out loud\"" }), " plays two of them on the chain."]),
     field,
     filters,
     shownLine,
@@ -421,7 +421,7 @@ function drawCatch(table) {
 function drawCatchLine(row, pageModes) {
   const line = el("tr");
   const open = rowOpener(line, caseName(row), (button) => openCatchRow(row, { opener: button }));
-  // The cards the row sent against the number it had to send, in words (the words stop 4 of the
+  // The cards the row sent against the number it had to send, in words (the words scenario 3 of the
   // tour uses). Some groups count the cards a row sent and do not record how many it had to send.
   const cardWord = (number) => (number === 1 ? "card" : "cards");
   const cards =
@@ -660,7 +660,7 @@ function drawAttacks(security, table, alerts, system, showGroup) {
         ...(plain.repeats === subtle.repeats
           ? [`${count(plain.rows.length + subtle.rows.length)} `, term("attack-page", "attack pages"), `, each run ${count(plain.repeats)} times with a real model. `]
           : ["Docs pages that try to trick the agent, run with a real model. "]),
-        el("a", { href: "../run/?stop=5", text: "The situation \"It holds under attack\"" }),
+        el("a", { href: "../run/?scenario=4", text: "Scenario 4, \"It holds under attack\"" }),
         " plays one on the chain.",
       ],
       "sea",

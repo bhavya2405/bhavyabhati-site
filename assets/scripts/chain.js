@@ -20,6 +20,13 @@
 //   then        the name                  then        one result line, five words at most
 // A box that is not reached shows only its name and the not-reached mark.
 //
+// Two looks that are not states (task 014b). The base run is one run of the agent with no
+// loop around it, so two kinds of box on its chain are not steps that happened:
+//   input   the docs page the run is given. It is lit from the start, with its own mark
+//   apart   a stage of the loop, which one run does not have. It is quiet, it is not marked
+//           as "not reached", and it says where it is used
+// A look is given with the box's words (`look` in `show`). LOOKS holds its mark and its tip.
+//
 // drawChain({ name, boxes, branch, returns, size, onPress }) gives back
 //   { root, show(states, { retry, stopped }), select(id), button(id) }
 //   boxes    [{ id, name, belongs }], in order
@@ -29,9 +36,10 @@
 //            to the box `to`
 //   size     "large" for a page's chain, "small" for the chain inside an opened box
 //   onPress  (id, button) => ... called when a box is pressed
-//   show(states)  { id: { state, words, who, count, mono } } for every box. `count` is a small
-//            second fact beside the result ("3 blocked"): { state, words }. `mono` says
-//            the words are a name from the records, for the mono face
+//   show(states)  { id: { state, words, who, count, mono, look } } for every box. `count` is a
+//            small second fact beside the result ("3 blocked"): { state, words }. `mono` says
+//            the words are a name from the records, for the mono face. `look` is "input" or
+//            "apart" for a box that is not a step that happened (see above)
 //            retry    "now" while the loop is on its way back, true once it has gone back
 //            stopped  { box, words }: a marker on the chain after that box, where the loop stopped
 //
@@ -67,6 +75,12 @@ export const STATES = {
   waiting: { words: "waiting", mark: "hourglass" },
   failed: { words: "failed", mark: "x" },
   blocked: { words: "blocked", mark: "ban" },
+};
+
+// The two looks of a box that is not a step that happened: its mark, and what it says when pointed at.
+export const LOOKS = {
+  input: { mark: "file-text", tip: "What the run is given: its input" },
+  apart: { mark: "minus", tip: "Not part of one run on its own: a stage of the loop" },
 };
 
 // Where a thing belongs, by its shape.
@@ -189,18 +203,22 @@ export function drawChain({ name, boxes, branch = [], returns = null, size = "la
   const marker = el("span", { class: "chain-stop", hidden: true });
   let markerShown = null;
 
-  const paint = (id, { state = "none", words = null, who = null, count = null, mono = false } = {}) => {
+  const paint = (id, { state = "none", words = null, who = null, count = null, mono = false, look = null } = {}) => {
     const box = made[id];
     const reached = state !== "none";
-    const key = `${state}|${words}|${who}|${count?.words ?? ""}|${mono}`;
+    // A look only counts on a box that no step has lit.
+    const shape = reached ? null : LOOKS[look] ? look : null;
+    const key = `${state}|${words}|${who}|${count?.words ?? ""}|${mono}|${shape}`;
     if (!box || box.shown === key) return;
     box.shown = key;
     box.button.dataset.state = state;
-    box.mark.replaceChildren(icon(STATES[state].mark));
-    box.mark.dataset.tip = stateTip(state);
-    box.who.replaceChildren(reached && who ? whoMark(who) : "");
-    // One result: the state's own word is read out, and is not written twice.
-    box.state.textContent = `${STATES[state].words}${words && words !== STATES[state].words ? ": " : ""}`;
+    box.button.dataset.look = shape ?? "";
+    box.mark.replaceChildren(icon(shape ? LOOKS[shape].mark : STATES[state].mark));
+    box.mark.dataset.tip = shape ? LOOKS[shape].tip : stateTip(state);
+    box.who.replaceChildren((reached || shape === "input") && who ? whoMark(who) : "");
+    // One result: the state's own word is read out, and is not written twice. A box with a
+    // look is not called "not reached": its own words say what it is.
+    box.state.textContent = shape ? "" : `${STATES[state].words}${words && words !== STATES[state].words ? ": " : ""}`;
     box.words.textContent = words && words !== STATES[state].words ? words : reached ? STATES[state].words : words ? words : "";
     // A name from the records (a tool, a step) is in the mono face. Plain words are not.
     box.words.classList.toggle("mono", Boolean(mono));

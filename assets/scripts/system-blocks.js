@@ -18,9 +18,9 @@
 // The blocks use the chain's visual language, only smaller (chain.css, chain.js):
 //   shape     where a block belongs: one cut corner for the outside world, round for the
 //             people, square for the system
-//   colour    a state and nothing else. While a situation plays, a card is lit while its part
+//   colour    a state and nothing else. While a recording plays, a card is lit while its part
 //             works and then shows how it ended: the same six states as the boxes of the
-//             chain. Its block is lit with it. A part the situation never uses stays quiet
+//             chain. Its block is lit with it. A part the recording never uses stays quiet
 //
 // drawSystem(system, { onPress, still }) gives back { root, show(states), card(id), count }
 //   show(states)   { part id: { state, says } } at this moment (loop-chain.js, statesAt)

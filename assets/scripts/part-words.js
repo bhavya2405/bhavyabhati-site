@@ -1,4 +1,4 @@
-// The words for ten parts of the system, as the six situations tell them (task 007, task 009).
+// The words for ten parts of the system, as the base run and the five scenarios tell them (task 007, task 009).
 //
 // Until task 010 these ten were the tiles of a small map, and each had one line that says what
 // it is, and longer words worked out from the recording (which model, how many cards so far).
@@ -7,15 +7,15 @@
 //
 //   label   the part's plain name
 //   icon    its icon
-//   stops   the situations that use it
+//   stops   which of the six use it, by their place on the path: 1 is the base run, 2 to 6 are scenarios 1 to 5
 //   is      one line that says what it is
 //   says    (facts) => the longer words, worked out from the data. A word in [[double
 //           brackets]] can be pressed for its one line (terms.js)
 //
-// A situation's script may add to a part (`stage.simple({ parts })`): its own words, and its
+// A scenario's script may add to a part (`stage.simple({ parts })`): its own words, and its
 // own way to open something (the spec one run wrote, the notes).
 
-// The ten parts, by the names the situations' scripts use for them.
+// The ten parts, by the names the scenarios' scripts use for them.
 export const MAP_PARTS = {
   docs: {
     label: "Docs page",

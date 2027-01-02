@@ -1,4 +1,4 @@
-// Stop 3: "It knows when to ask."
+// Scenario 2: "It knows when to ask." (It was stop 3 of the tour, and number 3 of six until task 014b.)
 //
 // A field is renamed on the docs page. The system writes a new spec that works, and still stops
 // and asks a person, because requests built from the old spec are refused. The visitor answers.
@@ -25,7 +25,7 @@
 //   - a press says what it plays ("Plays the recorded answer"), because nothing here is live
 //   - "See what would break" opens the request's record before the visitor answers
 //   - the second change moved from a button in the band to the chooser in the foot
-//   - the ending's one number is a time, as on stops 1 and 2, with the cost beside it
+//   - the ending's one number is a time, as in the base run and scenario 1, with the cost beside it
 //   - the band and the map say "the old spec" and "the new spec", not a version number: each
 //     recording starts from a reset, so the numbers differ from one answer to the other and
 //     read as if the answer had moved them. The numbers are one press away, in the steps
@@ -35,8 +35,8 @@
 // lists what it can do.
 //
 // Front-end ideas used here, in plain words:
-// - `document.documentElement` is the page's <html> element. The script puts the class "stop-3"
-//   on it, so the rules in styles/stops/stop-3.css (which all start with .stop-3) apply on this
+// - `document.documentElement` is the page's <html> element. The script puts the class "scenario-2"
+//   on it, so the rules in styles/scenarios/scenario-2.css (which all start with .scenario-2) apply on this
 //   stop and on no other.
 // - `Promise.race([a, b])` waits for whichever of two things happens first: here a press on one
 //   of the band's buttons, or a pick in the chooser. It is like `asyncio.wait` in Python with
@@ -102,7 +102,7 @@ const WORDS = {
     rejected: "You rejected. The old spec stays live, and this page is not asked about twice.",
     otherwise: "The recording has ended.",
   },
-  // What the one number means: a time, as on stops 1 and 2, with the cost beside it.
+  // What the one number means: a time, as in the base run and scenario 1, with the cost beside it.
   took: (cost) => `until it asked you, for ${cost}`,
   otherAnswer: (outcome) => `See it ${outcome} instead`,
   // What two parts say when pressed on this stop. The end of each line is the project's own sentence, from system.json.
@@ -194,8 +194,8 @@ const REQUEST_KINDS = { full: "every field", minimal: "only the required fields"
 const OTHER_ANSWER = "other-answer";
 const SECOND_CHANGE = "second-change";
 
-export default async function stop3(stage) {
-  document.documentElement.classList.add("stop-3");
+export default async function scenario2(stage) {
+  document.documentElement.classList.add("scenario-2");
   // The second change's scene is loaded without its records: only what the chooser and the
   // honest line need. `notARename` loads the records when the visitor chooses it.
   const [scene, second] = await Promise.all([stage.loadScene("breaking-change"), stage.loadScene("learning", { only: [] })]);
@@ -204,7 +204,7 @@ export default async function stop3(stage) {
   const infos = [...scene.info.recordings, ...second.info.recordings];
   const note = WORDS.note(infos.length, modelsOf(infos));
 
-  // The simple map of this stop, for both changes: the parts of stop 2, and the reviewer.
+  // The simple map of this scenario, for both changes: the parts of scenario 1, and the reviewer.
   // The published spec stays on the map in every recording: an answer that publishes nothing is
   // told by its word, "unchanged". Two parts say more here than on other stops: who the
   // reviewer would be, and the routine's rules, both in the project's own words (system.json).
@@ -516,7 +516,7 @@ async function notARename(stop, scene) {
   return next === "back" ? stop.rename : next;
 }
 
-// ---- Two of the shared steps, as this stop tells them (stop 2 tells them the same way).
+// ---- Two of the shared steps, as this scenario tells them (scenario 1 tells them the same way).
 //
 // The agent runs twice before the test, so both runs belong to "the agent rewrites", and the
 // routine that starts them is lit too. "Code tests" starts when the API gets its first request.
@@ -578,8 +578,8 @@ function drawPicker(all) {
   let waiting = null; // the one who waits for the next pick
   let picked = null; // what the stop does on every pick: it closes the chooser
   const buttons = all.map((change) => {
-    const about = el("span", { class: "stop-3-pick-about" }, WORDS.pick.recordings(change.infos.length), modelsIn(change.infos).map((one) => [", ", one.scripted ? WORDS.pick.model.scripted : WORDS.pick.model.real, " ", code(one.name)]));
-    const button = el("button", { type: "button", "aria-pressed": "false" }, el("span", { class: "stop-3-pick-mark", "aria-hidden": "true" }), el("span", { text: change.words.pick }), about);
+    const about = el("span", { class: "scenario-2-pick-about" }, WORDS.pick.recordings(change.infos.length), modelsIn(change.infos).map((one) => [", ", one.scripted ? WORDS.pick.model.scripted : WORDS.pick.model.real, " ", code(one.name)]));
+    const button = el("button", { type: "button", "aria-pressed": "false" }, el("span", { class: "scenario-2-pick-mark", "aria-hidden": "true" }), el("span", { text: change.words.pick }), about);
     button.addEventListener("click", () => {
       picked?.();
       waiting?.(change);
@@ -588,9 +588,9 @@ function drawPicker(all) {
   });
   const root = el(
     "div",
-    { class: "stop-3-pick" },
-    el("p", { class: "stop-3-pick-label", id: "stop-3-pick-label", text: WORDS.pick.label }),
-    el("div", { class: "chips", role: "group", "aria-labelledby": "stop-3-pick-label" }, buttons),
+    { class: "scenario-2-pick" },
+    el("p", { class: "scenario-2-pick-label", id: "scenario-2-pick-label", text: WORDS.pick.label }),
+    el("div", { class: "chips", role: "group", "aria-labelledby": "scenario-2-pick-label" }, buttons),
   );
   return {
     root,
@@ -608,7 +608,7 @@ function drawPicker(all) {
 //      (`facts` in story.js, the look of an opened box's rows).
 
 // The rows under the line, as one list. A row that is null is left out.
-const under = (...rows) => (rows.some(Boolean) ? facts(rows, "stop-3-evidence") : null);
+const under = (...rows) => (rows.some(Boolean) ? facts(rows, "scenario-2-evidence") : null);
 
 // The change of a request, as a before and an after, side by side: the names that were removed
 // on the left, the names that were added on the right. Any other kind of change (a type) is
@@ -621,7 +621,7 @@ function drawChange(name, request) {
   const [removed, added] = [namesOf("removed"), namesOf("added")];
   const pairs = Array.from({ length: Math.max(removed.length, added.length) }, (unused, index) => [removed[index], added[index]]);
   const others = all.filter((one) => one.kind !== "removed" && one.kind !== "added").map((one) => [`${one.name}: ${one.old ?? ""}`, `${one.name}: ${one.new ?? ""}`]);
-  return [name, el("span", { class: "stop-3-change", title: `data/${request.file}` }, changeTable(WORDS.changeBefore, WORDS.changeAfter, [...pairs, ...others]))];
+  return [name, el("span", { class: "scenario-2-change", title: `data/${request.file}` }, changeTable(WORDS.changeBefore, WORDS.changeAfter, [...pairs, ...others]))];
 }
 
 // One piece of evidence under the line: a small name, and words taken from a record as they are.
@@ -630,7 +630,7 @@ function drawChange(name, request) {
 // answer) or "past" (what it said earlier, shown quieter). The record's file is its tooltip.
 function evidence(name, words, request, from = "system") {
   if (!words) return null;
-  return [name, el("span", { class: "stop-3-words", "data-from": from, title: `data/${request.file}` }, withNames(words, request.names))];
+  return [name, el("span", { class: "scenario-2-words", "data-from": from, title: `data/${request.file}` }, withNames(words, request.names))];
 }
 
 // Scroll an element to the middle of the window, or the page to its top. With reduced motion it jumps.

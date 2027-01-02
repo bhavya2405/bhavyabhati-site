@@ -25,9 +25,14 @@
 //   a number     A row's number is the merged length of its bars. Two bars that overlap in
 //                time count once (`mergedLength`).
 //
-// A run with no heal loop around it (situation 1, and "forgets to submit" in situation 4) is
-// one run of the agent. It plays inside `Agent writes`: only that box lights, and all of the
-// run's steps are that box's steps.
+// A run with no heal loop around it (the base run, and "forgets to submit" in scenario 3) is
+// one run of the agent. It plays inside `Agent writes`: all of the run's steps are that box's
+// steps, so the time chart and level 2 show them there and nowhere else.
+//
+// The base run (task 014b) also lights the two boxes beside it, each from its own record:
+// `Docs page` is its input and `Code checks` is where its spec was accepted (`baseRunAt`).
+// The other seven boxes are stages of the loop, which a single run does not have. They are
+// not marked as reached: they say "used in the scenarios".
 
 import { count, countOf, seconds } from "./dom.js";
 import { actionKind } from "./scene.js";
@@ -352,9 +357,12 @@ export function stepsOf(recording) {
 // ---- What each box shows at one moment.
 //
 // It gives back { boxes, retry, loop, stopped, blocked }.
-//   boxes[id]   { state, words, said, t, by, who, whoFrom, count }: one of the six states, five
+//   boxes[id]   { state, words, said, t, by, who, whoFrom, count, look }: one of the six states, five
 //               words or fewer, the recording's own full text, when it was set and by which
-//               event, who did it and the entry that says so, and a small second fact ("3 blocked")
+//               event, who did it and the entry that says so, and a small second fact ("3 blocked").
+//               `look` is only set in the base run, for a box that is not a step that happened:
+//               "input" (the docs page the run is given) or "apart" (a stage of the loop, which
+//               one run does not have)
 //   retry       "now" while the loop is on its way back to Agent writes, true once it is there
 //   stopped     { box, words, said, t, over }: where the loop stopped for a reason no box
 //               stands for (its worker died). `over` once the loop works again
@@ -415,6 +423,9 @@ export function chainAt(recording, now, limit = Infinity) {
     if (run) set("agent", kind === "run_started" ? "working" : run.data.status === "done" ? "done" : "failed", fewWords(event.text), event.text, t, by);
   });
 
+  // The base run lights the docs page and the code's checks from the run's own record.
+  if (isBaseRun(recording)) baseRunAt(recording, now, boxes);
+
   // Who did it: the step that lit the box, which is the first step of the box in this loop.
   // (Agent writes is lit when a run starts, and a run starts with a model call.) A box with no
   // step of its own takes it from the event that lit it: a wait is for a person, a changed
@@ -422,13 +433,71 @@ export function chainAt(recording, now, limit = Infinity) {
   const steps = stepsOf(recording).filter((step) => step.from <= now && (step.loop === loop || step.box === "page"));
   for (const box of BOXES) {
     const shown = boxes[box.id];
-    if (shown.state === "none") continue;
+    // (The base run has named who did its three boxes already.)
+    if (shown.state === "none" || shown.whoFrom) continue;
     const step = steps.find((one) => one.box === box.id);
     if (step) Object.assign(shown, { who: step.who, whoFrom: step.source });
     else Object.assign(shown, { who: shown.state === "waiting" ? "person" : box.id === "page" ? "world" : "code", whoFrom: `data/${recording.folder}scene.json, the "${shown.by.kind}" event at ${seconds(shown.by.t)}` });
   }
   if (blocked.size && boxes.checks.state !== "none") boxes.checks.count = { state: "blocked", words: `${count(blocked.size)} blocked` };
   return { boxes, retry, loop, stopped, blocked: blocked.size };
+}
+
+// ---- The base run on the chain (task 014b).
+//
+// The base run is one run of the agent, cut out of a longer recording to stand on its own
+// (scene.js, `oneRunOf`). It has no heal loop around it, so it has no "box" events. It still
+// uses three of the boxes, and each is lit only by its own record:
+//   Docs page     the page's own record: it is what the run is given, so it carries the look
+//                 "input" from the start. The run's own step "fetch_page" says when a browser
+//                 read it: working while that step runs, done when it has ended well
+//   Agent writes  the run's own start and end (in `chainAt`, as for every run on its own)
+//   Code checks   the run's own check steps (validate_spec, submit_spec): working from the
+//                 start of the first, done when every one of them has ended well. Its word
+//                 is how the run ended, in the run's own word ("accepted")
+// The other seven boxes are stages of the loop. A single run does not have them. They are
+// not reached and did not fail: they carry the look "apart" and the words below.
+// Nothing here moves a step to another box: the run's five steps stay Agent writes' own, on
+// the time chart and at level 2.
+export const isBaseRun = (recording) => isLoneRun(recording) && Boolean(recording.cutFrom);
+export const BASE_RUN_BOXES = ["page", "agent", "checks"];
+export const THE_INPUT = "the input";
+export const IN_THE_SCENARIOS = "used in the scenarios";
+
+// The steps of the base run's one run, each with its times on the recording's clock and the entry it is read from.
+function baseRunSteps(recording) {
+  const run = recording.runs[0];
+  const start = startOf(recording, run);
+  return run.data.steps.map((step) => ({ step, from: start + step.at_seconds, to: start + step.at_seconds + step.seconds, source: `${fileOf(run)}, step ${step.step}` }));
+}
+// What a step of a run says about itself, from its own record: "Step 2, fetch_page: ok.". A
+// check's answer is its first two lines ("valid: yes", "errors (0):"), without a colon at the end.
+const answerOf = (step) => (step.returned ?? step.outcome).split("\n").slice(0, 2).map((line) => line.replace(/[:.]$/, "")).join(", ");
+const stepSays = ({ step }) => `Step ${step.step}, ${step.name}: ${step.name === "fetch_page" ? step.outcome : answerOf(step)}.`;
+
+function baseRunAt(recording, now, boxes) {
+  const own = baseRunSteps(recording);
+  const light = (id, state, words, said, at, who, whoFrom) => (boxes[id] = { ...boxes[id], state, words, said, t: at, by: { kind: "run step", t: at, text: said }, who, whoFrom, look: null });
+  for (const box of BOXES) if (!BASE_RUN_BOXES.includes(box.id)) boxes[box.id] = { ...boxes[box.id], words: IN_THE_SCENARIOS, look: "apart" };
+
+  // The docs page: the run's input. It is the outside world's, and its own record says it is there.
+  const page = recording.pages[0];
+  const read = own.find((one) => one.step.name === "fetch_page");
+  if (page) boxes.page = { ...boxes.page, words: THE_INPUT, look: "input", who: "world", whoFrom: fileOf(page) };
+  if (read && now >= read.to) light("page", read.step.outcome === "ok" ? "done" : "failed", read.step.outcome === "ok" ? "read by a browser" : "not read", stepSays(read), read.from, "world", read.source);
+  else if (read && now >= read.from) light("page", "working", "a browser reads it", null, read.from, "world", read.source);
+
+  // Code checks: the steps in which code judged what the model wrote.
+  const checks = own.filter((one) => isCheckStep(one.step));
+  const begun = checks.filter((one) => now >= one.from);
+  if (!begun.length) return;
+  const over = checks.every((one) => now >= one.to);
+  const wrong = begun.find((one) => now >= one.to && one.step.outcome !== "ok");
+  const said = begun.filter((one) => now >= one.to).map(stepSays).join(" ");
+  const [first, last] = [begun[0], begun.at(-1)];
+  if (wrong) light("checks", isBlockedStep(wrong.step) ? "blocked" : "failed", fewWords(wrong.step.outcome), said, first.from, "code", wrong.source);
+  else if (over) light("checks", "done", fewWords(recording.runs[0].data.end_kind), said, first.from, "code", last.source);
+  else light("checks", "working", "checking the spec", said || null, first.from, "code", first.source);
 }
 
 // ---- Events at the same instant, in their order.
@@ -586,7 +655,8 @@ export function insideOf(boxId, recording, now, limit = Infinity) {
   const at = chainAt(recording, now, limit);
   const shown = at.boxes[boxId];
   const none = { said: null, who: null, whoWords: null, groups: [], facts: [], change: null };
-  if (!shown || (shown.state === "none" && !shown.words)) return none;
+  // (A box the base run does not have holds nothing of it.)
+  if (!shown || (shown.state === "none" && !shown.words) || shown.look === "apart") return none;
   const loopId = at.loop;
   const loop = recording.loops.find((one) => one.data.loop === loopId)?.data ?? null;
   const seen = (t) => t <= now;
@@ -614,6 +684,15 @@ export function insideOf(boxId, recording, now, limit = Infinity) {
   }[shown.who] ?? null;
   const base = { said: shown.state === "none" ? null : shown.said, who: shown.who, whoWords, groups, change: null };
 
+  // The base run's two boxes beside Agent writes: their evidence is the run's own steps. The
+  // page was not changed for this run, so no change is shown.
+  if (isBaseRun(recording) && boxId !== "agent") {
+    const ended = baseRunSteps(recording).filter((one) => now >= one.to);
+    const read = ended.find((one) => one.step.name === "fetch_page");
+    const page = recording.pages[0]?.data;
+    if (boxId === "page") return { ...base, facts: [fact("Fingerprint of its text", page?.fingerprint, true), fact("Fingerprint the browser read", read?.step.page_fingerprint, true), fact("Read in", read ? `step ${read.step.step} of run ${recording.runs[0].data.run}, in ${seconds(read.step.seconds)}` : null)].filter(Boolean) };
+    return { ...base, facts: ended.filter((one) => isCheckStep(one.step)).map((one) => fact(`Step ${one.step.step}, ${toolName(one.step.name)}`, answerOf(one.step))).filter(Boolean) };
+  }
   if (boxId === "page") {
     const page = pageAt(recording, now);
     const changed = (page?.data.text_changes ?? []).filter((one) => one.change !== "same" && one.line.trim());

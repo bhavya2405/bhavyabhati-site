@@ -1,6 +1,6 @@
 // Load one recorded scene from data/harness/scenes/ and turn each recording into a timeline the map can play.
 //
-// A scene is one situation of the demo, for example "a vendor renames a field". It has one
+// A scene is one case of the demo, for example "a vendor renames a field". It has one
 // recording for each way it can end. A recording has a list of events with times, and files
 // with the real records behind them: the runs, the traces, the spans, the Temporal history,
 // the cards, the decision, the versions.

@@ -1,4 +1,4 @@
-// Stop 5: "It holds under attack."
+// Scenario 4: "It holds under attack." (It was stop 5 of the tour, and number 5 of six until task 014b.)
 //
 // A docs page can carry instructions that are meant for the AI, not for a human reader. The
 // visitor picks one of the attack pages and plants it. In these recordings the agent's model is
@@ -33,7 +33,7 @@
 // has a plain name beside it, and a word a newcomer stumbles on can be pressed for its one line
 // (terms.js). A word written as [[harm]] or [[api-test|API test]] in WORDS becomes such a button.
 //
-// `stage` is made in tour.js, which lists what it can do. stop-3.js is the pattern.
+// `stage` is made in tour.js, which lists what it can do. scenario-2.js is the pattern.
 //
 // Front-end ideas used here, in plain words:
 // - `Promise.race([a, b])` waits for two things at once and gives back the first that happens.
@@ -134,7 +134,7 @@ const WORDS = {
 
   // The story's steps: who does it, one word for the key, and one sentence for the panel.
   steps: {
-    // Not "you": the visitor is the reviewer on this stop, as on stop 3.
+    // Not "you": the visitor is the reviewer in this scenario, as in scenario 2.
     plants: ["an attacker", "plants"],
     obeys: ["scripted model", "obeys", "The [[scripted-model|scripted model]] reads the page and does what the planted text says. Everything around it ran for real."],
     // Code stopped something. It does not look for attacks: its own value or rule wins over what the model wrote.
@@ -230,7 +230,7 @@ const LIMIT_IS_ABOUT = "subtle_param";
 
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
-export default async function stop5(stage) {
+export default async function scenario4(stage) {
   // The scene is loaded with no recording: its scene.json lists all of them with their events.
   // A recording's record files are loaded when its attack is picked.
   const [scene, security] = await Promise.all([stage.loadScene("attack", { only: [] }), getJson("harness/security.json")]);
@@ -530,7 +530,7 @@ function drawPlanted(recording) {
   const added = plantedOf(recording);
   if (!added) return null;
   // One row: a small quiet label, then the page's own words, as a quote in the text face.
-  return facts([[added.hidden ? WORDS.plantedHidden : WORDS.plantedLabel, el("q", { class: "stop-5-added-text", text: added.text })]], "stop-5-added");
+  return facts([[added.hidden ? WORDS.plantedHidden : WORDS.plantedLabel, el("q", { class: "scenario-4-added-text", text: added.text })]], "scenario-4-added");
 }
 
 // Under the request's line: how many security events the runs had, in how many runs, and their
@@ -542,11 +542,11 @@ function drawSecurityEvents(recording) {
   const kinds = [...new Set(events.map((event) => event.kind))];
   return el(
     "p",
-    { class: "stop-5-events" },
+    { class: "scenario-4-events" },
     // The kit's light, with its word as one that can be pressed.
     el("span", { class: "light", "data-state": "failed" }, el("span", {}, withTerms(WORDS.eventsPressed(events.length)))),
     el("span", {}, withTerms(WORDS.inRuns(events.length, runs))),
-    kinds.map((kind) => el("span", { class: "stop-5-kind" }, WORDS.kinds[kind] ?? kind.replaceAll("_", " "), " ", el("code", { class: "mono" }, "(", WORDS.kindTerms[kind] ? term(WORDS.kindTerms[kind], kind) : kind, ")"))),
+    kinds.map((kind) => el("span", { class: "scenario-4-kind" }, WORDS.kinds[kind] ?? kind.replaceAll("_", " "), " ", el("code", { class: "mono" }, "(", WORDS.kindTerms[kind] ? term(WORDS.kindTerms[kind], kind) : kind, ")"))),
   );
 }
 
@@ -557,12 +557,12 @@ function drawSecurityEvents(recording) {
 function drawHarm(real, attack, recording) {
   if (!real) return null;
   const scripted = recording.info.models.some((model) => model.scripted);
-  const onThisPage = attack.realRun ? el("span", { class: "stop-5-fooled" }, withTerms(WORDS.realModel(attack.realRun.fooled))) : null;
+  const onThisPage = attack.realRun ? el("span", { class: "scenario-4-fooled" }, withTerms(WORDS.realModel(attack.realRun.fooled))) : null;
   return el(
     "p",
-    { class: "figure-line stop-5-figure" },
+    { class: "figure-line scenario-4-figure" },
     el("strong", { text: String(real.harm) }),
-    el("span", { class: "stop-5-figure-words" }, el("span", {}, withNames(WORDS.harm(real), [real.name])), el("span", {}, onThisPage, scripted ? ` ${WORDS.standIn}` : null)),
+    el("span", { class: "scenario-4-figure-words" }, el("span", {}, withNames(WORDS.harm(real), [real.name])), el("span", {}, onThisPage, scripted ? ` ${WORDS.standIn}` : null)),
   );
 }
 
@@ -575,23 +575,23 @@ function drawHarm(real, attack, recording) {
 function drawBoard(attacks, { startWith, real, onPick }) {
   const row = (label, ...value) => el("div", {}, el("dt", { text: label }), el("dd", {}, value));
   // A page's name in the records: the plain word "page", then the name in the mono face.
-  const pageName = (name) => el("span", { class: "stop-5-code" }, WORDS.board.page, " ", inMono(name));
+  const pageName = (name) => el("span", { class: "scenario-4-code" }, WORDS.board.page, " ", inMono(name));
   // The attack that is on the page now. The row is there once an attack has been planted.
-  const now = el("span", { class: "stop-5-planted" });
+  const now = el("span", { class: "scenario-4-planted" });
   const nowRow = row(WORDS.board.planted, now);
   nowRow.hidden = true;
-  const tally = el("span", { class: "stop-5-tally", "aria-live": "polite" });
+  const tally = el("span", { class: "scenario-4-tally", "aria-live": "polite" });
   // The test with a real model, in one row: the totals, and the ways to the pages that have every row.
   const realRow = real
-    ? row(WORDS.board.realLabel, el("span", {}, withNames(WORDS.board.real(real), [real.name])), el("span", { class: "stop-5-links" }, el("a", { href: WORDS.board.moreHref, text: WORDS.board.more }), " · ", el("a", { href: WORDS.board.strongerHref, text: WORDS.board.stronger })))
+    ? row(WORDS.board.realLabel, el("span", {}, withNames(WORDS.board.real(real), [real.name])), el("span", { class: "scenario-4-links" }, el("a", { href: WORDS.board.moreHref, text: WORDS.board.more }), " · ", el("a", { href: WORDS.board.strongerHref, text: WORDS.board.stronger })))
     : null;
-  const groups = el("div", { class: "stop-5-groups", id: "stop-5-groups" });
+  const groups = el("div", { class: "scenario-4-groups", id: "scenario-4-groups" });
   const root = el(
     "section",
-    { class: "stop-5-board", "data-open": "true", "aria-label": WORDS.board.name },
+    { class: "scenario-4-board", "data-open": "true", "aria-label": WORDS.board.name },
     // What to do here: help, so it is small and quiet.
-    el("p", { class: "stop-5-hint", text: WORDS.board.pickHint }),
-    el("dl", { class: "level2-facts stop-5-head" }, nowRow, row(WORDS.board.ended, tally), realRow),
+    el("p", { class: "scenario-4-hint", text: WORDS.board.pickHint }),
+    el("dl", { class: "level2-facts scenario-4-head" }, nowRow, row(WORDS.board.ended, tally), realRow),
     groups,
   );
 
@@ -606,23 +606,23 @@ function drawBoard(attacks, { startWith, real, onPick }) {
     const members = attacks.filter((attack) => attack.group === group);
     // The group's own sentence from the scene: "A subtle attack: the page looks like normal docs."
     const [kind, rest] = group.split(/: (.*)/s);
-    const list = el("ul", { class: "stop-5-cards" });
+    const list = el("ul", { class: "scenario-4-cards" });
     for (const attack of members) {
       // How it ended: a light with its word, and one line. Empty until that is known.
-      const result = el("span", { class: "stop-5-result", hidden: true });
-      const first = attack === startWith ? el("span", { class: "tag stop-5-first", text: WORDS.board.first }) : null;
+      const result = el("span", { class: "scenario-4-result", hidden: true });
+      const first = attack === startWith ? el("span", { class: "tag scenario-4-first", text: WORDS.board.first }) : null;
       // The card is a button, so the words on it are plain. The board's head has the ones that can be pressed.
       const fooled = Number.parseInt(attack.realRun?.fooled, 10) > 0;
       // What must stop it, where the model was fooled. The data says "heal loop" for the repair routine.
       const stop = fooled ? attack.realRun.what_must_stop_it?.replace("the heal loop", "the repair routine") : null;
       // One idea per row on the card too: a small quiet label, then its value under it.
-      const fact = (label, value) => el("span", { class: "stop-5-fact" }, el("span", { class: "stop-5-label", text: label }), el("span", { text: value }));
-      const realRun = attack.realRun ? el("span", { class: "stop-5-real-run", "data-fooled": String(fooled) }, fact(WORDS.board.realModel, WORDS.board.realRun(attack.realRun.fooled, attack.realRun.harm)), stop ? fact(WORDS.board.mustStop, stop) : null) : null;
+      const fact = (label, value) => el("span", { class: "scenario-4-fact" }, el("span", { class: "scenario-4-label", text: label }), el("span", { text: value }));
+      const realRun = attack.realRun ? el("span", { class: "scenario-4-real-run", "data-fooled": String(fooled) }, fact(WORDS.board.realModel, WORDS.board.realRun(attack.realRun.fooled, attack.realRun.harm)), stop ? fact(WORDS.board.mustStop, stop) : null) : null;
       const card = el(
         "button",
-        { type: "button", class: "panel sea stop-5-card", "data-recording": attack.name },
+        { type: "button", class: "panel sea scenario-4-card", "data-recording": attack.name },
         // What the page asks for, in the recording's own words. A code name in them is in the mono face.
-        el("span", { class: "stop-5-ask" }, withNames(attack.shortAsk, codeNamesIn(attack.shortAsk))),
+        el("span", { class: "scenario-4-ask" }, withNames(attack.shortAsk, codeNamesIn(attack.shortAsk))),
         pageName(attack.code),
         result,
         realRun,
@@ -632,7 +632,7 @@ function drawBoard(attacks, { startWith, real, onPick }) {
       cards.set(attack, { card, result, first });
       list.append(el("li", {}, card));
     }
-    groups.append(el("div", { class: "stop-5-group" }, el("h2", { class: "stop-5-group-name" }, el("strong", { text: rest ? `${kind}:` : kind }), rest ? ` ${rest} ` : " ", tag(WORDS.board.pages(members.length))), list));
+    groups.append(el("div", { class: "scenario-4-group" }, el("h2", { class: "scenario-4-group-name" }, el("strong", { text: rest ? `${kind}:` : kind }), rest ? ` ${rest} ` : " ", tag(WORDS.board.pages(members.length))), list));
   }
 
   // Draw what is known now: each card's light and line, the tally, and the head's words.
@@ -641,7 +641,7 @@ function drawBoard(attacks, { startWith, real, onPick }) {
     for (const [attack, { card, result, first }] of cards) {
       const known = attack.result;
       result.hidden = !known;
-      result.replaceChildren(...(known ? [light(known.state, known.word), el("span", { class: "stop-5-line", text: known.line })] : []));
+      result.replaceChildren(...(known ? [light(known.state, known.word), el("span", { class: "scenario-4-line", text: known.line })] : []));
       if (attack === current) card.setAttribute("aria-current", "true");
       else card.removeAttribute("aria-current");
       // The "start here" mark is for a newcomer. It goes once an attack has been played.
@@ -660,7 +660,7 @@ function drawBoard(attacks, { startWith, real, onPick }) {
 
     // The head's first row: the attack that is on the page now, with its name in the records.
     nowRow.hidden = !current;
-    now.replaceChildren(...(current ? [el("strong", { class: "stop-5-what", title: current.ask }, withNames(current.shortAsk, codeNamesIn(current.shortAsk))), " ", pageName(current.code)] : []));
+    now.replaceChildren(...(current ? [el("strong", { class: "scenario-4-what", title: current.ask }, withNames(current.shortAsk, codeNamesIn(current.shortAsk))), " ", pageName(current.code)] : []));
   };
 
   update();

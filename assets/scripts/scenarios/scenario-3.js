@@ -1,4 +1,4 @@
-// Stop 4: "It fails out loud."
+// Scenario 3: "It fails out loud." (It was stop 4 of the tour, and number 4 of six until task 014b.)
 //
 // Here the system is broken on purpose, and the visitor picks how. Two failures were recorded as
 // scenes and play on the map:
@@ -44,7 +44,7 @@
 // Every run number, version, count and time on this stop is read from the recording or from the
 // catch table. Only the plain words in WORDS and GROUPS are written here.
 //
-// `stage` is made in tour.js, which lists what it can do. stop-3.js is the pattern.
+// `stage` is made in tour.js, which lists what it can do. scenario-2.js is the pattern.
 //
 // Front-end ideas used here, in plain words:
 // - `Promise.race([a, b])` waits for whichever of two things happens first: here a press on the
@@ -144,8 +144,8 @@ const WORDS = {
       paid: {
         name: "AI work paid for twice",
         none: (kept) => `None. My code's part: every step first looks in the run log for its own earlier result. The cut-off step found the first run's (run ${kept.run}, diagnosis ${kept.diagnosis}).`,
-        // `calm` and `crash` are the costs of two recordings: the same change without a crash (stop 2), and this one.
-        compare: (calm, crash) => ` The same change without a crash, in situation 2, cost ${calm}. This recording cost ${crash}.`,
+        // `calm` and `crash` are the costs of two recordings: the same change without a crash (scenario 1), and this one.
+        compare: (calm, crash) => ` The same change without a crash, in scenario 1, cost ${calm}. This recording cost ${crash}.`,
       },
       trace: { name: (which) => `The ${which} run's trace`, door: "Open the traces" },
       timings: { name: (which) => `The ${which} run's timings`, text: (have, all) => `${have} of its ${all} spans arrived. The worker died before it sent the others.`, door: "Open the timings" },
@@ -210,7 +210,7 @@ const WORDS = {
     asTable: { to: "../failures/", words: "Read them as a table" },
     wall: "Every case of the catch table, by group",
     // `scripted` is true when the marked row ran a scripted model.
-    marked: (scripted) => `Marked, the failure this situation plays, made here${scripted ? " with a scripted model" : ""}:`,
+    marked: (scripted) => `Marked, the failure this scenario plays, made here${scripted ? " with a scripted model" : ""}:`,
     // The line above the lights, for one case. How it ended is the table's own word, set in the mono face after this one.
     ended: "ended",
     cards: (sent, needed) => (needed === null ? `${sent} ${sent === 1 ? "card" : "cards"} sent` : sent === 0 && needed === 0 ? "no card, none needed" : `${sent} of the ${needed} ${needed === 1 ? "card" : "cards"} it had to send`),
@@ -273,12 +273,12 @@ const HOLD_MS = 2200;
 
 // The simple map of this stop. The crash shows the repair and the card to the team. The model
 // that forgets is one run of the agent, with no routine around it: the docs page, the agent
-// and the spec, as on stop 1. A part the recording does not touch is left out (tour.js).
+// and the spec, as in the base run. A part the recording does not touch is left out (tour.js).
 const hasNoRoutine = (recording) => recording.loops.length === 0;
 
-export default async function stop4(stage) {
+export default async function scenario3(stage) {
   // Three more files answer one question each: the kinds of card there are, whether a real model ever
-  // forgets to submit, and what the same change cost without a crash (stop 2's recording).
+  // forgets to submit, and what the same change cost without a crash (scenario 1's recording).
   const [crash, guardrail, table, alertKinds, models, calm] = await Promise.all([
     stage.loadScene("crash"),
     stage.loadScene("guardrail"),
@@ -409,7 +409,7 @@ async function playCrash(stage, recording, facts) {
   const died = recording.info.events.find((event) => event.kind === "worker_died");
   // "What the crash lost", for under the line. `ended` says whether the new worker has finished.
   const costButton = (ended) => {
-    const button = opensButton(WORDS.crash.cost.button, () => openCost(stage, recording, facts, { kept: ended ? kept : null, ended, opener: button }), "stop-4-cost-open");
+    const button = opensButton(WORDS.crash.cost.button, () => openCost(stage, recording, facts, { kept: ended ? kept : null, ended, opener: button }), "scenario-3-cost-open");
     return button;
   };
 
@@ -490,7 +490,7 @@ function openCost(stage, recording, { table, cards, calm }, { kept, ended, opene
       sheet.close();
       stage.openPart(part);
     });
-  const row = (state, name, text, ...ways) => [name, state ? el("span", { class: "tag stop-4-cost-state", "data-state": state, text: state }) : null, state ? " " : null, text, ways.flat().some(Boolean) ? el("span", { class: "stop-4-cost-ways" }, ways) : null];
+  const row = (state, name, text, ...ways) => [name, state ? el("span", { class: "tag scenario-3-cost-state", "data-state": state, text: state }) : null, state ? " " : null, text, ways.flat().some(Boolean) ? el("span", { class: "scenario-3-cost-ways" }, ways) : null];
 
   const localTraces = recording.traces.filter((trace) => trace.data.source === "local");
   const shortTimings = (recording.telemetry?.data.runs ?? []).filter((run) => run.spans.length < run.spans_expected);
@@ -518,7 +518,7 @@ function openCost(stage, recording, { table, cards, calm }, { kept, ended, opene
       ended && noKind ? row(null, words.team.name, words.team.silent(count(cards.length)), door(words.team.door, "alert-catcher"), redCardButton(table, opener)) : null,
       kills.length ? row(null, words.kills.name, words.kills.text(kills.every((one) => one.model?.startsWith("fake:"))), kills.map(killButton)) : null,
     ],
-    "stop-4 stop-4-cost",
+    "scenario-3 scenario-3-cost",
   );
   sheet = openSheet({ icon: "workflow", name: words.name, zone: "system", question: words.question, line: words.line, body, source: `data/${recording.folder}`, opener });
 }
@@ -552,7 +552,7 @@ async function playGuardrail(stage, recording, { table }) {
   // The sentence is said only if that row did end on this very limit.
   const stoppedAtTheLimit = accepted && most && never?.ended.includes(`${most} reminders`);
   // That failure's own record, one press away: it holds the card the team was sent.
-  const card = opensButton(WORDS.guardrail.neverCard, () => openCatchRow(never, { opener: card }), "stop-4-cost-open");
+  const card = opensButton(WORDS.guardrail.neverCard, () => openCatchRow(never, { opener: card }), "scenario-3-cost-open");
   return {
     words: accepted ? WORDS.guardrail.ended + (stoppedAtTheLimit ? WORDS.guardrail.endedNever(count(most), never) : "") : WORDS.guardrail.endedOtherwise,
     figure: [stage.figure(count(run.reminders), WORDS.guardrail.figure(run.reminders)), stoppedAtTheLimit ? card : null],
@@ -583,7 +583,7 @@ function opensButton(label, open, look = "") {
 function redCardButton(table, opener = null) {
   const row = table.rows.find((one) => one.id === RED_CARD_ROW);
   if (!row) return null;
-  const button = opensButton(WORDS.redCard, () => openCatchRow(row, { opener: opener ?? button }), "stop-4-cost-open");
+  const button = opensButton(WORDS.redCard, () => openCatchRow(row, { opener: opener ?? button }), "scenario-3-cost-open");
   return button;
 }
 
@@ -604,9 +604,9 @@ function drawPicker(failures, table) {
     const button = el(
       "button",
       { type: "button", "aria-pressed": "false" },
-      el("span", { class: "stop-4-pick-mark", "aria-hidden": "true" }),
+      el("span", { class: "scenario-3-pick-mark", "aria-hidden": "true" }),
       el("span", { text: failure.words.pick }),
-      el("span", { class: "stop-4-pick-about" }, model, ", ", WORDS.pick.length(seconds(info.seconds), hasNoRoutine(failure.recording) ? seconds(failure.recording.runs[0].data.seconds) : null)),
+      el("span", { class: "scenario-3-pick-about" }, model, ", ", WORDS.pick.length(seconds(info.seconds), hasNoRoutine(failure.recording) ? seconds(failure.recording.runs[0].data.seconds) : null)),
     );
     button.addEventListener("click", () => waiting?.(failure));
     return button;
@@ -614,13 +614,13 @@ function drawPicker(failures, table) {
   // The way down to the table is a link to its place on the page. The table sits behind a
   // quiet button of the foot, so the press opens it first (`onMore`).
   let openTable = null;
-  const more = el("a", { class: "stop-4-pick-more", href: "#catch-table" }, WORDS.pick.more(count(table.totals.failures)), icon("arrow-down"));
+  const more = el("a", { class: "scenario-3-pick-more", href: "#catch-table" }, WORDS.pick.more(count(table.totals.failures)), icon("arrow-down"));
   more.addEventListener("click", () => openTable?.());
   const root = el(
     "div",
-    { class: "stop-4 stop-4-pick" },
-    el("p", { class: "stop-4-pick-label", id: "stop-4-pick-label", text: WORDS.pick.label }),
-    el("div", { class: "chips", role: "group", "aria-labelledby": "stop-4-pick-label" }, buttons),
+    { class: "scenario-3 scenario-3-pick" },
+    el("p", { class: "scenario-3-pick-label", id: "scenario-3-pick-label", text: WORDS.pick.label }),
+    el("div", { class: "chips", role: "group", "aria-labelledby": "scenario-3-pick-label" }, buttons),
     redCardButton(table),
     more,
   );
@@ -664,12 +664,12 @@ function drawCatchTable(table) {
 
   // The line above the lights. It names the light under the pointer or the keyboard, and
   // otherwise the marked one: the failure the visitor chose on the map.
-  const readout = el("p", { class: "stop-4-readout" });
+  const readout = el("p", { class: "scenario-3-readout" });
   let marked = null;
   const tell = (row) => {
     const shown = row ?? marked;
     if (!shown) return readout.replaceChildren();
-    const lead = row ? [] : [el("span", { class: "stop-4-readout-lead", text: WORDS.catch.marked(Boolean(shown.model?.startsWith("fake:"))) })];
+    const lead = row ? [] : [el("span", { class: "scenario-3-readout-lead", text: WORDS.catch.marked(Boolean(shown.model?.startsWith("fake:"))) })];
     // How it ended, and the cards it sent beside the cards it had to send. Some groups do not count cards.
     const cards = shown.alerts === null ? null : WORDS.catch.cards(shown.alerts, shown.alerts_must_be);
     // A run that a limit stopped is said in plain words (catchEnd): "stopped at its step limit".
@@ -681,13 +681,13 @@ function drawCatchTable(table) {
       // The group in plain words, then the case's own name in the table, in the mono face.
       el("strong", {}, `${groupName(shown.group)}: `, code(catchName(shown))),
       el("span", {}, end === shown.ended ? [WORDS.catch.ended, " ", code(end)] : end, cards ? ` · ${cards}` : null),
-      el("span", { class: "stop-4-readout-plain" }, plainOf(shown)),
+      el("span", { class: "scenario-3-readout-plain" }, plainOf(shown)),
     );
   };
 
   // One light per row. Only one of them takes the Tab key, and the arrow keys move between them.
   const lights = table.rows.map((row) => {
-    const light = el("button", { type: "button", class: "stop-4-light", "data-result": row.result.toLowerCase().replaceAll(" ", "-"), tabindex: "-1", "aria-haspopup": "dialog", "aria-label": `${groupName(row.group)}: ${catchName(row)}, ${row.result}`, title: `${groupName(row.group)}: ${catchName(row)}` });
+    const light = el("button", { type: "button", class: "scenario-3-light", "data-result": row.result.toLowerCase().replaceAll(" ", "-"), tabindex: "-1", "aria-haspopup": "dialog", "aria-label": `${groupName(row.group)}: ${catchName(row)}, ${row.result}`, title: `${groupName(row.group)}: ${catchName(row)}` });
     light.addEventListener("click", () => openCatchRow(row, { opener: light }));
     // The readout follows a mouse and the keyboard. A finger opens the light at once, so it is not followed.
     light.addEventListener("pointerenter", (event) => event.pointerType === "mouse" && tell(row));
@@ -713,15 +713,15 @@ function drawCatchTable(table) {
   // under it (GROUPS), its lights in a row, and its count.
   const wall = el(
     "div",
-    { class: "stop-4-wall", role: "group", "aria-label": WORDS.catch.wall },
+    { class: "scenario-3-wall", role: "group", "aria-label": WORDS.catch.wall },
     table.groups.map((group) => {
       const inGroup = lights.filter(({ row }) => row.group === group);
       return el(
         "div",
-        { class: "stop-4-group" },
-        el("h3", { class: "stop-4-group-name" }, GROUP_NAMES[group] ? term(GROUP_NAMES[group].term, groupName(group)) : group, GROUPS[group] ? el("span", { class: "stop-4-group-what", text: GROUPS[group] }) : null),
-        el("div", { class: "stop-4-lights" }, inGroup.map(({ light }) => light)),
-        el("span", { class: "stop-4-group-count", text: count(inGroup.length) }),
+        { class: "scenario-3-group" },
+        el("h3", { class: "scenario-3-group-name" }, GROUP_NAMES[group] ? term(GROUP_NAMES[group].term, groupName(group)) : group, GROUPS[group] ? el("span", { class: "scenario-3-group-what", text: GROUPS[group] }) : null),
+        el("div", { class: "scenario-3-lights" }, inGroup.map(({ light }) => light)),
+        el("span", { class: "scenario-3-group-count", text: count(inGroup.length) }),
       );
     }),
   );
@@ -732,11 +732,11 @@ function drawCatchTable(table) {
   const results = { failure: ["caught", "MISSED"], normal: ["ok", "FALSE ALARM"] };
   const known = Object.values(results).flat();
   const others = [...new Set(table.rows.map((row) => row.result))].filter((result) => !known.includes(result));
-  const tally = (result) => el("span", { class: "stop-4-legend-one" }, catchLight({ result }), el("strong", { text: count(table.rows.filter((row) => row.result === result).length) }));
+  const tally = (result) => el("span", { class: "scenario-3-legend-one" }, catchLight({ result }), el("strong", { text: count(table.rows.filter((row) => row.result === result).length) }));
   const legend = el(
     "ul",
-    { class: "stop-4-legend" },
-    Object.entries(results).map(([kind, words]) => el("li", {}, el("span", { class: "stop-4-legend-kind", text: WORDS.catch.kinds[kind] }), words.map(tally))),
+    { class: "scenario-3-legend" },
+    Object.entries(results).map(([kind, words]) => el("li", {}, el("span", { class: "scenario-3-legend-kind", text: WORDS.catch.kinds[kind] }), words.map(tally))),
     others.length ? el("li", {}, others.map(tally)) : null,
   );
 
@@ -764,23 +764,23 @@ function drawCatchTable(table) {
 
   const root = el(
     "section",
-    { class: "stop-4 stop-4-catch", id: "catch-table", "aria-labelledby": "stop-4-catch-title" },
+    { class: "scenario-3 scenario-3-catch", id: "catch-table", "aria-labelledby": "scenario-3-catch-title" },
     el(
       "header",
-      { class: "stop-4-catch-head" },
+      { class: "scenario-3-catch-head" },
       // "The catch table" can be pressed for its one line: what the table is.
-      el("div", { class: "stop-4-catch-title" }, el("p", { class: "eyebrow" }, term("catch-table", WORDS.catch.eyebrow)), el("h2", { id: "stop-4-catch-title", text: WORDS.catch.title })),
+      el("div", { class: "scenario-3-catch-title" }, el("p", { class: "eyebrow" }, term("catch-table", WORDS.catch.eyebrow)), el("h2", { id: "scenario-3-catch-title", text: WORDS.catch.title })),
       stat(`${count(totals.failures_caught)} of ${count(totals.failures)}`, WORDS.catch.caught),
       // The loud part: how many of those failures sent the team a card.
       stat(`${count(carded)} of ${count(failed.length)}`, WORDS.catch.carded(count(cardless.length), count(neededNone))),
       stat(count(totals.false_alarms), WORDS.catch.falseAlarms(count(totals.normal_cases))),
     ),
-    el("div", { class: "stop-4-catch-body" }, el("p", { class: "note-line" }, el("span", {}, withTerms(WORDS.catch.note), " ", el("a", { href: WORDS.catch.asTable.to, text: WORDS.catch.asTable.words }))), readout, wall, el("div", { class: "stop-4-catch-foot" }, legend, source)),
+    el("div", { class: "scenario-3-catch-body" }, el("p", { class: "note-line" }, el("span", {}, withTerms(WORDS.catch.note), " ", el("a", { href: WORDS.catch.asTable.to, text: WORDS.catch.asTable.words }))), readout, wall, el("div", { class: "scenario-3-catch-foot" }, legend, source)),
     // The ways on: the full page of the table, and the page of the problems nobody planned.
     // Each is a link with its name, and one small quiet line that says what is there.
     el(
       "nav",
-      { class: "stop-4-catch-links", "aria-label": "More about the failures" },
+      { class: "scenario-3-catch-links", "aria-label": "More about the failures" },
       WORDS.catch.links.map((link) => el("a", { href: link.to }, el("strong", {}, link.title, icon("arrow-right")), el("span", { text: link.line }))),
     ),
   );

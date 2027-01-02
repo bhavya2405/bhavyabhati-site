@@ -40,7 +40,7 @@ export function openSheet({ icon, name, zone = "system", question, line, body = 
 
 // Opens one picture large, in place. `src` is the picture's address, `caption` the words under
 // it (also read out in place of the picture), `opener` the thing that was pressed.
-// A sheet that stays open under another one (task 010): a situation's own chooser or table.
+// A sheet that stays open under another one (task 010): a scenario's own chooser or table.
 // A press inside it may open a sheet or a pop-up of its own, and closing that one leads back here.
 export function openUnder({ icon, name, zone = "system", question, line, body = null, source = null, opener = null, wide = true }) {
   return show("under", { icon, name, zone, question, line, body, source, opener, wide });

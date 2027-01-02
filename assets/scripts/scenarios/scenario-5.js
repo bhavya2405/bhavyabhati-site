@@ -1,4 +1,4 @@
-// Stop 6: "A cheap model learns from a strong one."
+// Scenario 5: "A cheap model gets help." (It was stop 6 of the tour, and number 6 of six until task 014b.)
 //
 // The visitor renames a field on the docs page. The cheap local model writes a spec that fails
 // the API test. The repair routine calls in a stronger model, whose spec passes, and asks a
@@ -12,13 +12,13 @@
 // In all three the cheap local model is scripted. The stop says so in its first line, and puts
 // the result that was measured on real docs pages beside it (data/spec-rl/project.json).
 //
-// The stop is built like stop 3: say a line, wait for the visitor, play a step of the recording,
+// The scenario is built like scenario 2: say a line, wait for the visitor, play a step of the recording,
 // say what happened. What is its own:
 // - The simple map shows the two models as two parts: "Local model" (the agent) and "Stronger
 //   model". Both are the agent of the full map with another model in it, so the stop tells the
 //   map which part a run belongs to, by the run's model (`route`, below). The notes are a part
 //   too. To keep to six parts, the repair routine and the published spec are left to the
-//   whole system: the visitor has met them on stops 2 to 5. A pressed part leads to them.
+//   whole system: the visitor has met them in scenarios 1 to 4. A pressed part leads to them.
 // - The story's keys stop three times: at the request, after the publish, and after the notes.
 //   Each press is one thing a person did in the recording, and the small line beside the button
 //   says what. The next steps appear when the visitor has pressed the main button (task 006).
@@ -64,7 +64,7 @@ const WORDS = {
   stronger: { is: "Same agent, larger model." },
   notes: { is: "Given to the local model at its next run: no retraining." },
   // The same parts in the panel, with who plays the model in this recording.
-  localSays: (who, real) => `The agent of situations 1 to 5, with a cheap [[local-model|local model]] in it. Here: ${who}.${real ? ` In my second project, spec-rl: ${real}, a real one.` : ""}`,
+  localSays: (who, real) => `The agent of the base run and of scenarios 1 to 4, with a cheap [[local-model|local model]] in it. Here: ${who}.${real ? ` In my second project, spec-rl: ${real}, a real one.` : ""}`,
   strongerSays: (who) => `The same agent with a larger model. The [[repair-routine|repair routine]] calls it in once, if the first spec fails a check. Here: ${who}.`,
   notesSays: (who) => `Kept for this docs page: where the local model's draft differed from the spec a person approved, and [[tips]] on that from the [[notes-writer|notes writer]], here ${who}. Whether they help on another page is not tested.`,
   // Why this stop has a reviewer: the change, not the stronger model.
@@ -93,7 +93,7 @@ const WORDS = {
     fails: (error) => `Code sends my [[test-site|test site]]'s API requests built from the local model's spec. The API refuses them${error ? `: ${error}` : ""}.`,
     callsIn: "The [[repair-routine|repair routine]] calls in the [[stronger-model|stronger model]], once. It reads the same page and writes its own spec.",
     passes: "The API accepts the requests built from the stronger model's spec.",
-    asks: "The spec works, but the rename is a [[breaking-change|breaking change]]. The [[rules]] send it to a person, as in situation 3.",
+    asks: "The spec works, but the rename is a [[breaking-change|breaking change]]. The [[rules]] send it to a person, as in scenario 2.",
     publishes: { approved: "You approved. The stronger model's spec is published.", corrected: "The spec a person handed in is published in place of the model's. In the recording a scripted model had written it." },
     notes: (who) => `The [[notes-writer|notes writer]], here ${who}, turns the difference between the two specs into [[tips]]. It never gets the page, so it never reads text planted there.`,
     changesAgain: (did) => (did ? `What I did in the recording: \u201c${did}\u201d` : "The page changes again. The local model starts, and this time it has the notes."),
@@ -131,7 +131,7 @@ const WORDS = {
   // What the API test said about a spec. The keys are the record's own words.
   verdict: { verified: "API test passed", failed: "API test failed" },
   // The line while the repair routine plays. The keys "first model" and "stronger model" are the record's own words.
-  starting: "The same rename as in situation 3. This time the repair routine starts with the local model.",
+  starting: "The same rename as in scenario 2. This time the repair routine starts with the local model.",
   writes: {
     "first model": "The local model reads the new page and writes a spec.",
     "stronger model": "The stronger model reads the same page and writes its own spec.",
@@ -273,7 +273,7 @@ const PARTS = [
   { id: "reviewer" },
 ];
 
-export default async function stop6(stage) {
+export default async function scenario5(stage) {
   const [scene, results] = await Promise.all([stage.loadScene(SCENE, { only: [STAND_INS] }), getJson("spec-rl/project.json")]);
   const headline = results.headline;
   // The real local model of the second project, from its own list of models.
@@ -341,8 +341,8 @@ export default async function stop6(stage) {
   const proofPlace = el("div", {});
   const proofDrawer = stage.more(WORDS.proofButton(headline), proofPlace);
   // The button is there only at the ending. The page's own rule for these buttons sets how they
-  // are laid out, which would show a hidden one too: stop-6.css hides it by this class.
-  proofDrawer.button.classList.add("stop-6-proof-open");
+  // are laid out, which would show a hidden one too: scenario-5.css hides it by this class.
+  proofDrawer.button.classList.add("scenario-5-proof-open");
   proofDrawer.button.hidden = true;
   const showEnding = (block) => {
     proofPlace.replaceChildren(block ?? "");
@@ -566,7 +566,7 @@ const inWords = (model) => (model.scripted ? [WORDS.scriptNamed, " ", code(short
 
 // What plays a model, small beside its try, from a model's full name as a record has it
 // ("fake:good"): "script" and its name. Whether it is scripted is looked up in the recording's list of models.
-const playedBy = (info, model) => el("span", { class: "stop-6-plays" }, info.models.find((one) => one.model === model)?.scripted ? [WORDS.scriptWord, " "] : null, code(shortName(model)));
+const playedBy = (info, model) => el("span", { class: "scenario-5-plays" }, info.models.find((one) => one.model === model)?.scripted ? [WORDS.scriptWord, " "] : null, code(shortName(model)));
 
 // A name that is the record's own and not a plain word: it has a slash, an underscore or a colon in it.
 const isCodeName = (name) => /[/_:]/.test(String(name ?? ""));
@@ -662,15 +662,15 @@ function drawSwitch(infos) {
     {},
     WORDS.switch.note,
     el("code", { class: "code-name", text: shortName(modelOf(infos[0], LOCAL).model) }),
-    el("a", { class: "stop-6-link", href: REAL_LOCAL_RUNS }, WORDS.switch.realRuns, icon("arrow-right")),
+    el("a", { class: "scenario-5-link", href: REAL_LOCAL_RUNS }, WORDS.switch.realRuns, icon("arrow-right")),
   );
-  const atEnd = el("span", { hidden: true }, WORDS.switch.ended, el("a", { class: "stop-6-link", href: SPEC_RL }, WORDS.switch.link, icon("arrow-right")));
+  const atEnd = el("span", { hidden: true }, WORDS.switch.ended, el("a", { class: "scenario-5-link", href: SPEC_RL }, WORDS.switch.link, icon("arrow-right")));
   const root = el(
     "section",
-    { class: "stop-6-switch", "aria-label": WORDS.switch.label },
-    el("p", { class: "stop-6-switch-label" }, el("strong", { text: WORDS.switch.label }), ` ${WORDS.switch.lead}`),
+    { class: "scenario-5-switch", "aria-label": WORDS.switch.label },
+    el("p", { class: "scenario-5-switch-label" }, el("strong", { text: WORDS.switch.label }), ` ${WORDS.switch.lead}`),
     el("div", { class: "chips", role: "group", "aria-label": WORDS.switch.lead }, choices.map((choice) => choice.button)),
-    el("p", { class: "note-line stop-6-switch-note" }, before, atEnd),
+    el("p", { class: "note-line scenario-5-switch-note" }, before, atEnd),
   );
 
   return {
@@ -706,12 +706,12 @@ function tryRow(info, attempt, more = null) {
   const check = attempt.repair_check;
   const refusal = refusalOf(attempt);
   const said = (WORDS.verdict[check.verdict] ?? check.verdict) + (check.verdict !== "verified" && refusal ? `: ${refusal}` : "");
-  return [WORDS.switch.by[attempt.by] ?? attempt.by, el("span", { class: "stop-6-try" }, playedBy(info, attempt.model), light(check.verdict === "verified" ? "done" : "failed", said), more)];
+  return [WORDS.switch.by[attempt.by] ?? attempt.by, el("span", { class: "scenario-5-try" }, playedBy(info, attempt.model), light(check.verdict === "verified" ? "done" : "failed", said), more)];
 }
 
 // Each model's try at the first change, one row each, in the order they happened.
 function drawAttempts(info, loop) {
-  return facts(loop.attempts.map((attempt) => tryRow(info, attempt)), "stop-6-attempts");
+  return facts(loop.attempts.map((attempt) => tryRow(info, attempt)), "scenario-5-attempts");
 }
 
 // Where the local model's draft differs from the approved spec, as a before and an after, side
@@ -719,12 +719,12 @@ function drawAttempts(info, loop) {
 // A side that has nothing there is left empty.
 function drawWrong(changeNote) {
   const side = (one, value) => (value === null || value === undefined ? null : `${one.where}: ${value}`);
-  return changeTable(WORDS.sheet.draft, WORDS.sheet.approved, changeNote.draft_compared_with_approved.map((one) => [side(one, one.draft), side(one, one.approved)]), "stop-6-wrong");
+  return changeTable(WORDS.sheet.draft, WORDS.sheet.approved, changeNote.draft_compared_with_approved.map((one) => [side(one, one.draft), side(one, one.approved)]), "scenario-5-wrong");
 }
 
 // A button that opens the notes in a sheet.
 function notesButton(readNotes) {
-  const button = el("button", { type: "button", class: "quiet-button stop-6-button", "aria-haspopup": "dialog" }, icon("scroll-text"), WORDS.readNotes);
+  const button = el("button", { type: "button", class: "quiet-button scenario-5-button", "aria-haspopup": "dialog" }, icon("scroll-text"), WORDS.readNotes);
   button.addEventListener("click", () => readNotes(button));
   return button;
 }
@@ -738,7 +738,7 @@ function drawFirstTip(changeNote, writer, readNotes) {
   const about = where && tips.find((tip) => tip.toLowerCase().includes(where.toLowerCase()));
   return el(
     "div",
-    { class: "stop-6-tip" },
+    { class: "scenario-5-tip" },
     facts([
       [WORDS.tipsCount(tips.length), writer.scripted ? WORDS.tipsFixed : WORDS.tipsFrom, " ", code(shortName(writer.model))],
       [about ? WORDS.tipOn(where) : WORDS.tipFirst, about || (tips[0] ?? "")],
@@ -776,14 +776,14 @@ function openNotes(system, version, writer, opener) {
   // The text keeps its own lines. A line that starts with "- " is a point of a list, any other line a small heading.
   const given = el(
     "div",
-    { class: "stop-6-notes" },
+    { class: "scenario-5-notes" },
     groups.map((group) =>
       el(
         "div",
-        { class: "stop-6-notes-group", "data-by": group.by },
-        el("p", { class: "stop-6-notes-by", text: labels[group.by][0] }),
-        labels[group.by][1] ? el("p", { class: "stop-6-notes-help" }, labels[group.by][1]) : null,
-        group.lines.map((line) => (line.startsWith("- ") ? el("p", { class: "stop-6-point" }, marked(line.slice(2))) : el("p", {}, marked(line)))),
+        { class: "scenario-5-notes-group", "data-by": group.by },
+        el("p", { class: "scenario-5-notes-by", text: labels[group.by][0] }),
+        labels[group.by][1] ? el("p", { class: "scenario-5-notes-help" }, labels[group.by][1]) : null,
+        group.lines.map((line) => (line.startsWith("- ") ? el("p", { class: "scenario-5-point" }, marked(line.slice(2))) : el("p", {}, marked(line)))),
       ),
     ),
   );
@@ -825,7 +825,7 @@ function openNotes(system, version, writer, opener) {
 
 function openCalledIn(system, info, loop, opener) {
   // One row for each model's try: who, what plays it, what the API test said, and under them its runs and the test's own sentence.
-  const tries = facts(loop.data.attempts.map((attempt) => tryRow(info, attempt, el("span", { class: "stop-6-try-why", text: `${WORDS.calledIn.runs(attempt.runs, attempt.repair_check.test_calls.length)}: ${attempt.repair_check.why}` }))), "stop-6-tries");
+  const tries = facts(loop.data.attempts.map((attempt) => tryRow(info, attempt, el("span", { class: "scenario-5-try-why", text: `${WORDS.calledIn.runs(attempt.runs, attempt.repair_check.test_calls.length)}: ${attempt.repair_check.why}` }))), "scenario-5-tries");
   openSheet({
     icon: "sparkles",
     name: WORDS.calledIn.name,
@@ -844,11 +844,11 @@ function openCalledIn(system, info, loop, opener) {
 function drawProof({ results, changeNote, writer, runs, readNotes, openSpec, openRuns }) {
   const headline = results.headline;
   const button = (sign, words, onPress) => {
-    const one = el("button", { type: "button", class: "quiet-button stop-6-button", "aria-haspopup": "dialog" }, icon(sign), words);
+    const one = el("button", { type: "button", class: "quiet-button scenario-5-button", "aria-haspopup": "dialog" }, icon(sign), words);
     one.addEventListener("click", onPress);
     return one;
   };
-  const link = (words, href) => el("a", { class: "stop-6-link", href }, words, icon("arrow-right"));
+  const link = (words, href) => el("a", { class: "scenario-5-link", href }, words, icon("arrow-right"));
 
   // The measurement's own list of models says which local model was measured, and who wrote its tips.
   const student = studentOf(results);
@@ -858,28 +858,28 @@ function drawProof({ results, changeNote, writer, runs, readNotes, openSpec, ope
     icon: "ruler",
     title: WORDS.proof.measuredTitle,
     raised: true,
-    slot: student ? el("span", { class: "stop-6-who" }, WORDS.proof.student, " ", code(student.name)) : null,
+    slot: student ? el("span", { class: "scenario-5-who" }, WORDS.proof.student, " ", code(student.name)) : null,
     body: [
       el("p", { class: "note-line" }, el("span", {}, withNames(WORDS.proof.measuredWith(tipsWriter && codeName(tipsWriter.name), dollars(results.paid_spend.tips_usd)), [tipsWriter && codeName(tipsWriter.name)]))),
       pair({
         before: { share: headline.a_passed / headline.a_runs, value: `${headline.a_passed} of ${headline.a_runs}`, label: WORDS.proof.without },
         after: { share: headline.c_passed / headline.c_runs, value: `${headline.c_passed} of ${headline.c_runs}`, label: WORDS.proof.withTips },
       }),
-      el("p", { class: "stop-6-sentence", text: headline.text }),
-      el("p", { class: "stop-6-sentence stop-6-sign" }, withNames(WORDS.proof.signTest(headline))),
-      el("div", { class: "stop-6-buttons" }, link(WORDS.switch.link, SPEC_RL), link(WORDS.proof.models, SPEC_RL_MODELS), source({ file: "spec-rl/project.json", task: headline.task })),
+      el("p", { class: "scenario-5-sentence", text: headline.text }),
+      el("p", { class: "scenario-5-sentence scenario-5-sign" }, withNames(WORDS.proof.signTest(headline))),
+      el("div", { class: "scenario-5-buttons" }, link(WORDS.switch.link, SPEC_RL), link(WORDS.proof.models, SPEC_RL_MODELS), source({ file: "spec-rl/project.json", task: headline.task })),
     ],
   });
 
   const notes = panel({
     icon: "scroll-text",
     title: WORDS.proof.notesTitle,
-    slot: el("span", { class: "stop-6-who" }, WORDS.proof.writtenBy, " ", inWords(writer)),
+    slot: el("span", { class: "scenario-5-who" }, WORDS.proof.writtenBy, " ", inWords(writer)),
     body: [
-      el("ul", { class: "stop-6-tips" }, tipsOf(changeNote).map((tip) => el("li", { text: tip }))),
-      el("div", { class: "stop-6-buttons" }, notesButton(readNotes), button("stamp", WORDS.proof.openSpec, openSpec), button("bot", WORDS.openRuns(runs), openRuns)),
+      el("ul", { class: "scenario-5-tips" }, tipsOf(changeNote).map((tip) => el("li", { text: tip }))),
+      el("div", { class: "scenario-5-buttons" }, notesButton(readNotes), button("stamp", WORDS.proof.openSpec, openSpec), button("bot", WORDS.openRuns(runs), openRuns)),
     ],
   });
 
-  return el("section", { class: "stop-6-proof" }, measured, notes, el("p", { class: "limit" }, el("strong", { text: WORDS.proof.limitWord }), WORDS.proof.limit));
+  return el("section", { class: "scenario-5-proof" }, measured, notes, el("p", { class: "limit" }, el("strong", { text: WORDS.proof.limitWord }), WORDS.proof.limit));
 }

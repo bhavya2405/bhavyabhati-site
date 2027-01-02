@@ -1,15 +1,23 @@
-// The page "Watch it run": one chain of boxes, and the situations that play on it (task 010,
-// task 011). It is at projects/agent-ops-harness/run/. The project's first page is its
-// overview (harness-overview.js), which holds the six numbers and their limits (task 012).
+// The page "Watch it run": one chain of boxes, the base run that plays on it by itself, and
+// the five scenarios that follow (task 010, task 011, task 014b). It is at
+// projects/agent-ops-harness/run/. The project's first page is its overview
+// (harness-overview.js), which holds the six numbers and their limits (task 012).
 //
 // Until task 010 this was a tour of six stops, each on its own screen. Now it is one page,
 // and nothing on it moves. Its rows, from top to bottom, always in this order:
 //   the header          on every page of the site (header.js)
 //   the title           and one sentence
-//   the situations      one button each: a control. Pressing one plays that situation's
-//                       recording. A situation with a choice inside it (which failure, which
-//                       attack page) has that choice as a small control in the row under them
-//   the line            what is happening now, in one plain sentence, and the visitor's buttons
+//   the path            where the visitor is: the base run, then scenarios 1 to 5. The one on
+//                       screen is marked, the ones already seen carry a tick, and a press
+//                       jumps to any of them
+//   the band            what is happening now, in one plain sentence. Beside it the next
+//                       step: one button that is always the next thing to do, the words
+//                       "Your turn" when the recording waits, one line that says what the
+//                       press will do, and the Auto next switch (next-step.js)
+//   a scenario's own    a scenario with a choice inside it (which failure, which attack page)
+//   controls            has that choice as a small control in a row under the band. The row
+//                       is not there where a scenario has none, so the band above it, and
+//                       the next-step button in it, never change their place
 //   the chain           the heal loop, box by box: the harness's own picture of itself
 //                       (chain.js, loop-chain.js). In its corner, one small Legend button
 //   the time chart      one bar per recorded step of each box (timechart.js). For one run
@@ -19,19 +27,29 @@
 //   the whole system    every part as a small card in its block (system-blocks.js), and one
 //                       time row per block. Pressing a card opens its pop-up
 //   the mini player     a thin bar that stays under the header once the chain is out of the
-//                       window (player.js)
-// Only what belongs to the situation on screen is on this page.
+//                       window, or when it is the visitor's turn and the next-step button is
+//                       not on screen (player.js)
+// Only what belongs to the recording on screen is on this page.
+//
+// What plays when (task 014b):
+//   - A visitor who arrives with no scenario in the address sees the base run start at once.
+//     It plays once and rests at its end. With reduced motion it does not start by itself:
+//     the page shows it at its end.
+//   - An address that names a scenario (?scenario=2) opens that scenario, selected and
+//     waiting. It does not start by itself.
+//   - A visitor who only ever presses the next-step button goes through the whole page in
+//     order, from the base run to the end of scenario 5.
 //
 // What the page shows is never set by hand. The chain, both time charts, the cards and every
 // "who" symbol are read from the recording at the clock's time, by loop-chain.js. Its rule:
 // every light, bar, symbol and number is one recorded event of the one recording on screen.
-// This file only keeps the clock, and gives a situation's script its stage.
+// This file only keeps the clock, and gives a scenario's script its stage.
 //
-// Each situation is its own small script in stops/ (stop-1.js to stop-6.js). A script reads
-// like the story of its situation: say a line, wait for the visitor's button, play a step of
-// a recording, say what happened. This file gives it the stage to do that on: the `stage`
-// object made in `makeStage` below. The scripts are the ones the tour had, so every ending
-// that played there still plays here.
+// The base run and each scenario is its own small script in scenarios/ (base-run.js,
+// scenario-1.js to scenario-5.js). A script reads like a story: say a line, wait for the
+// visitor's button, play a step of a recording, say what happened. This file gives it the
+// stage to do that on: the `stage` object made in `makeStage` below. The scripts are the ones
+// the tour had, so every ending that played there still plays here.
 //
 // The page never decides what happens. The visitor's buttons choose which recording plays,
 // and the recording's own events drive the chain, the time chart and the map.
@@ -39,14 +57,15 @@
 // Front-end ideas used here, in plain words:
 // - `requestAnimationFrame(tick)` asks the browser to call `tick` before it next draws the
 //   screen, about 60 times a second. The player uses it as its clock.
-// - `URLSearchParams` reads the part of the address after the question mark (?stop=3).
+// - `URLSearchParams` reads the part of the address after the question mark (?scenario=2).
 // - `aria-live` marks a line that a screen reader reads out when its text changes.
+//   `aria-current="step"` marks the one entry of a path the visitor is on.
 // - A `Promise` is a result that arrives later. `await stage.ask(...)` waits, without
 //   freezing the page, until the visitor has pressed a button. It is the same idea as
 //   `await` in Python's asyncio.
-// - `import("./stops/stop-3.js")` loads a script file when it is needed, not when the page loads.
+// - `import("./scenarios/scenario-2.js")` loads a script file when it is needed, not when the page loads.
 // - A `Proxy` stands in front of an object and sees every use of it. Here it switches a
-//   situation's stage off when the visitor picks another situation: the old script may still
+//   scenario's stage off when the visitor picks another one: the old script may still
 //   be waiting for something, and whatever it then asks of its stage does nothing.
 
 import { drawChain, legendButton, stateMark, whoMark, STATES, WHO } from "./chain.js";
@@ -54,20 +73,21 @@ import { count, countOf, dollars, el, getJson, markReady, seconds, showProblem }
 import { icon } from "./icons.js";
 import { openInside } from "./inside.js";
 import { drawLevel2 } from "./level2.js";
-import { BOXES, BRANCH, RETURNS_TO, barsOf, chainAt, changeWords, groupBarsOf, insideOf, instantHolds, isLoneRun, marksOf, runsSoFar, statesAt, stepsOf, systemBarsOf } from "./loop-chain.js";
+import { BOXES, BRANCH, RETURNS_TO, barsOf, chainAt, changeWords, groupBarsOf, insideOf, instantHolds, isBaseRun, isLoneRun, marksOf, runsSoFar, statesAt, stepsOf, systemBarsOf } from "./loop-chain.js";
+import { makeNextStep } from "./next-step.js";
 import { MAP_PARTS } from "./part-words.js";
 import { PARTS } from "./parts.js";
 import { makePlayer } from "./player.js";
 import { loadMore, loadScene } from "./scene.js";
 import { openSheet, openUnder } from "./sheet.js";
-import { STOPS, stopAddress } from "./stops.js";
+import { BASE, PATH, SCENARIOS, addressOf, askedFor } from "./scenarios.js";
 import { boxOfStep, makeStory, plainLine } from "./story-steps.js";
 import { BLOCKS, PART_ICONS, drawSystem } from "./system-blocks.js";
 import { plainTerms, withTerms } from "./terms.js";
 import { drawTimeChart } from "./timechart.js";
 import { timeOfDay, toolName } from "./views/shared.js";
 
-// How fast a situation plays at first, against real time. The visitor can choose (player.js).
+// How fast a recording plays at first, against real time. The visitor can choose (player.js).
 const USUAL_SPEED = 2;
 // The three records of a run, by the ids of their parts: the run log, the traces, the timings.
 const STORES = ["run-log", "langsmith", "grafana"];
@@ -83,10 +103,6 @@ const BEFORE = -1;
 // The most recording time one tick may add, in milliseconds. A browser tab in the background
 // gets no ticks. Without this, coming back to the tab would play everything missed in one jump.
 const LONGEST_TICK_MS = 100;
-
-// A main button that has just appeared ignores presses for this long, in milliseconds. A new
-// button appears where the last one was, so the second half of a double click would land on it.
-const ARM_MS = 400;
 
 // How long the screen stays on a step of the story at least, in milliseconds. Some steps of a
 // recording take a few hundredths of a second. Played as fast as they happened, nobody could
@@ -104,9 +120,34 @@ const LEVELS_EVERY_MS = 160;
 
 const WORDS = {
   loading: "Loading the recording.",
-  situations: (situations) => `${countOf(situations, "situation")}. Press one to play it.`,
-  own: "Only in this situation",
+  path: (scenarios) => `Where you are: the base run, then ${countOf(scenarios, "scenario")}. Press one to jump to it.`,
+  seen: "seen",
+  own: "Only in this scenario",
   line: "What is happening now",
+  // The next step (next-step.js): the button's words, and the two halves of the line beside it.
+  // `what` says what is happening now. `does` says what a press will do.
+  step: {
+    first: "Run the first scenario",
+    next: "Run the next scenario",
+    back: "Back to the base run",
+    base: {
+      what: "You are watching the base run: one run of the agent, nothing going wrong.",
+      rests: "The base run has ended: one run of the agent, nothing went wrong.",
+      shown: "This is the base run at its end: one run of the agent, nothing went wrong.",
+      does: (next) => `The button runs scenario ${next.number}, "${next.claim}".`,
+    },
+    ready: (one) => `Scenario ${one.number}, "${one.claim}", is selected and has not started.`,
+    starts: (label) => `"${label}" plays its recording.`,
+    waits: "The recording has stopped and waits for you.",
+    answers: (label) => `"${label}" plays the recorded answer.`,
+    playing: "The recording is playing. There is nothing to press until it stops.",
+    paused: "The recording is paused.",
+    loading: "The recording is loading.",
+    ended: (one) => `Scenario ${one.number} has ended.`,
+    runs: (next) => `The button runs scenario ${next.number}, "${next.claim}".`,
+    last: (one) => `Scenario ${one.number} has ended. It was the last one.`,
+    toBase: "The button goes back to the base run.",
+  },
   chain: "The heal loop, box by box",
   chart: "How long each box took",
   returns: "back to Agent writes",
@@ -118,6 +159,10 @@ const WORDS = {
   scripted: "scripted model",
   box: "Level 2: inside one box",
   notReached: "Not reached in this recording yet. Play it, and this box fills in.",
+  // A box the base run does not have: one run of the agent has no loop around it.
+  apart: "The base run does not have this box: it is a stage of the heal loop, and one run of the agent has no loop around it. The scenarios use it.",
+  // The one sentence over the chain while the base run is on it.
+  baseChain: (used, all) => `The base run uses ${used} of the ${all} boxes, and the scenarios bring the rest to life.`,
   // Said once on the line when an answer plays a recording of its own.
   switched: "This answer has its own recording, made from a fresh start.",
   // The kinds of thing on this page, for the legend: each has its own look.
@@ -163,12 +208,10 @@ const WORDS = {
   whole: (parts, blocks) => `The whole system: ${count(parts)} parts in ${count(blocks)} groups`,
   wholeLine: "A card is lit while its part works. Press a card, or a group's name, to open it.",
   wholeChart: "Which group was busy when",
-  wholeDo: "This situation's button",
-  status: { before: "Ready to play", playing: "Playing", paused: "Paused", quiet: "A wait, played fast", held: "Holding on this step", waiting: "Your turn", ended: "Ended" },
+  status: { before: "Ready to play", playing: "Playing", paused: "Paused", quiet: "A wait, played fast", held: "Holding on this step", waiting: "Waiting for you", ended: "Ended" },
   again: "Play it again",
   of: (now, total) => `${now} of ${total}`,
-  next: (claim) => `Next: ${claim}`,
-  numbers: (numbers) => `See the ${numbers} numbers, on the overview`,
+  numbers: "See the numbers, on the overview",
   // Where the six numbers and their limits are: the project's overview, one folder up.
   overview: "../#numbers",
 };
@@ -184,38 +227,55 @@ const VIEWS_OF = {
   "run-log": ["run-log"], "otel-collector": ["grafana"], grafana: ["grafana"], langsmith: ["langsmith"],
   "heal-review": ["reviewer"], "discord-cards": ["alert-catcher"], "alert-catcher": ["alert-catcher"], "fake-models": ["agent"],
 };
-// The ten parts the situations' scripts know by name (part-words.js), and the card each one is now.
+// The ten parts the scenarios' scripts know by name (part-words.js), and the card each one is now.
 const CARD_OF = { docs: "fake-docs-site", api: "fake-api", agent: "agent", spec: "versions-rollback", routine: "heal-loop", stronger: "escalation", records: "run-log", notes: "notes-tips", alerts: "alert-catcher", reviewer: "heal-review" };
 
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const main = document.querySelector("main.harness");
 
-// ---- The frame: every row of the page, built once. A situation only fills them.
+// ---- The frame: every row of the page, built once. The base run and a scenario only fill them.
 
-// The six situations.
-const situationButtons = STOPS.map((stop) => {
-  const button = el("button", { type: "button", class: "situation control", "aria-pressed": "false" }, el("span", { class: "situation-number", text: String(stop.number) }), el("strong", { text: stop.claim }), el("span", { class: "situation-does", text: stop.does }));
-  button.addEventListener("click", () => start(stop.number, { byPress: true }));
+// The path: the base run, then scenarios 1 to 5. The one on screen is marked, the ones
+// already seen carry a tick, and a press jumps to any of them. A press on the base run plays
+// it. A press on a scenario selects it, and it waits for its first action.
+const seen = new Set(); // the ids of those the visitor has watched since the page opened: played to an end, or played and left
+const pathButtons = PATH.map((one) => {
+  const mark = one.number ? el("span", { class: "path-number", text: String(one.number) }) : el("span", { class: "path-number" }, icon("play"));
+  const tick = el("span", { class: "path-tick", hidden: true }, icon("check"), el("span", { class: "sr-only", text: `, ${WORDS.seen}` }));
+  const button = el("button", { type: "button", class: "path-step control", "data-scenario": one.id }, mark, el("strong", { text: one.claim }), el("span", { class: "path-does", text: one.does }), tick);
+  button.addEventListener("click", () => start(one, { byPress: true }));
   return button;
 });
-// A situation's own controls, in a row that is there on every situation and empty where it has none.
-const ownLabel = el("span", { class: "situation-own-label", text: WORDS.own, hidden: true });
-const own = el("div", { class: "situation-own", role: "group", "aria-label": WORDS.own }, ownLabel);
+function showPath(here) {
+  pathButtons.forEach((button, index) => {
+    const one = PATH[index];
+    if (one === here) button.setAttribute("aria-current", "step");
+    else button.removeAttribute("aria-current");
+    button.querySelector(".path-tick").hidden = !seen.has(one.id);
+  });
+}
+// A scenario's own controls, in a row under the band. It is not there where a scenario has none.
+const ownLabel = el("span", { class: "scenario-own-label", text: WORDS.own });
+const own = el("div", { class: "scenario-own", role: "group", "aria-label": WORDS.own, hidden: true }, ownLabel);
 
-// The line, what a situation shows under it, the visitor's buttons, and the replay's own controls.
+// The band: the line, what a scenario shows under it, the next step, and the replay's own controls.
 const line = el("p", { class: "now-line", "aria-live": "polite", tabindex: "-1" });
-// ("guide-change" is the name the situations' own stylesheets know this place by.)
+// ("guide-change" is the name the scenarios' own stylesheets know this place by.)
 const evidence = el("div", { class: "now-evidence guide-change" });
-const actions = el("div", { class: "now-actions" });
 const status = el("span", { class: "now-status" });
 const clock = el("span", { class: "now-clock" });
 const againButton = el("button", { type: "button", class: "quiet-button now-again", hidden: true }, icon("rotate-ccw"), el("span", { text: WORDS.again }));
 
-// The replay's controls: Play or Pause and the four speeds beside the line, and the mini
-// player under the header once the chain has left the window (player.js).
+// The next step: one button that is always the next thing to do, "Your turn", the line that
+// says what a press will do, and the Auto next switch (next-step.js). `current` fills it.
+const next = makeNextStep({ speed: () => player.speed, onPause: () => current?.toggle(), onAuto: () => current?.repaint() });
+
+// The replay's controls: Play or Pause and the four speeds in the band, and the mini player
+// under the header. It comes in once the chain has left the window, and also when it is the
+// visitor's turn and the next-step button is not on screen (player.js).
 const loopPlace = el("section", { class: "loop", "aria-label": WORDS.chain });
-const situationsNav = el("nav", { class: "situations", "aria-label": WORDS.situations(STOPS.length) });
-const player = makePlayer({ usual: USUAL_SPEED, onToggle: () => current?.toggle(), watch: loopPlace, top: situationsNav, isActive: () => Boolean(current) });
+const pathNav = el("nav", { class: "path", "aria-label": WORDS.path(SCENARIOS.length) });
+const player = makePlayer({ usual: USUAL_SPEED, onToggle: () => current?.toggle(), watch: loopPlace, top: pathNav, isActive: () => Boolean(current), lead: next.mini, alsoWhen: () => document.documentElement.dataset.turn === "true" && next.isOutOfSight() });
 const controls = el("div", { class: "now-controls", role: "group", "aria-label": "The replay" }, status, clock, player.play, againButton, player.fast);
 
 // The chain and its time chart. Pressing a box, its row or one of its bars opens the box.
@@ -240,27 +300,28 @@ function loneChartOf(recording, marks) {
 }
 chain.root.querySelector(".chain-return").title = WORDS.returnsWhen;
 const recordingLabel = el("p", { class: "chain-recording" });
+// One sentence over the chain, only while the base run is on it: why seven boxes stay quiet.
+const chainNote = el("p", { class: "chain-note", hidden: true });
 const boxPanel = drawLevel2({ name: WORDS.box, onClose: () => current?.pressBox(null) });
 
 // The whole system: the eight blocks with their small cards, and one time row per block.
-// The blocks are drawn once the data is loaded (`start`), and every situation fills them.
+// The blocks are drawn once the data is loaded (`start`), and every recording fills them.
 const WHOLE = "whole-system";
 const wholeTitle = el("h2", { id: WHOLE, tabindex: "-1" });
-const wholeActions = el("div", { class: "whole-actions" });
 const blocksPlace = el("div", { class: "whole-blocks" });
 const blockChart = drawTimeChart({ name: WORDS.wholeChart, rows: BLOCKS.map((block) => ({ id: block.id, name: block.name, icon: block.icon })), note: WORDS.groupsOverlap });
 const wholeSection = el(
   "section",
   { class: "whole", "aria-labelledby": WHOLE },
-  el("header", { class: "whole-head" }, wholeTitle, el("p", { text: WORDS.wholeLine }), el("div", { class: "whole-do", role: "group", "aria-label": WORDS.wholeDo }, wholeActions)),
+  el("header", { class: "whole-head" }, wholeTitle, el("p", { text: WORDS.wholeLine })),
   blocksPlace,
   el("h3", { class: "whole-chart-name", text: WORDS.wholeChart }),
   blockChart.root,
 );
 
-situationsNav.append(el("ol", {}, situationButtons.map((button) => el("li", {}, button))), own);
-loopPlace.append(el("div", { class: "loop-head" }, recordingLabel, legendButton(WORDS.kinds)), chain.root, el("h2", { class: "sr-only", text: WORDS.chart }), chart.root);
-main.append(situationsNav, el("section", { class: "now", "aria-label": WORDS.line }, el("div", { class: "now-said" }, line, evidence), actions, controls), loopPlace, boxPanel.root, wholeSection);
+pathNav.append(el("ol", {}, pathButtons.map((button) => el("li", {}, button))));
+loopPlace.append(el("div", { class: "loop-head" }, recordingLabel, legendButton(WORDS.kinds)), chainNote, chain.root, el("h2", { class: "sr-only", text: WORDS.chart }), chart.root);
+main.append(pathNav, el("section", { class: "now", "aria-label": WORDS.line }, el("div", { class: "now-said" }, line, evidence), next.root, controls), own, loopPlace, boxPanel.root, wholeSection);
 document.body.append(player.mini);
 
 // Put new words on the line. They fade in, so the eye notices that the line changed.
@@ -277,12 +338,12 @@ function say(given) {
   if (!reducedMotion.matches) line.animate([{ opacity: 0.15 }, { opacity: 1 }], { duration: 280, easing: "cubic-bezier(0.2, 0.7, 0.2, 1)" });
 }
 
-// ---- Which situation plays.
+// ---- What plays: the base run, or one of the five scenarios.
 
-// What the address asks for: ?stop=3, ?box=detect, ?part=langsmith.
+// What the address asks for: ?scenario=3, ?box=detect, ?part=langsmith.
 const asked = new URLSearchParams(location.search);
-let current = null; // the situation on the page: what makeStage gave back
-let turn = 0; // counts the situations started, so a slow load of an old one is dropped
+let current = null; // what is on the page: what makeStage gave back
+let turn = 0; // counts the starts, so a slow load of an old one is dropped
 let system = null;
 let blocks = null; // the eight blocks of the whole system (system-blocks.js)
 
@@ -290,26 +351,31 @@ let blocks = null; // the eight blocks of the whole system (system-blocks.js)
 // be called, read and waited for, and that never answers. So an old script stops quietly.
 const NOTHING = new Proxy(function () {}, { get: (target, key) => (key === Symbol.toPrimitive ? () => "" : NOTHING), apply: () => NOTHING });
 
-async function start(number, { byPress = false } = {}) {
+// Put the base run or a scenario on the page. `one` is an entry of PATH (scenarios.js).
+//   byPress   the visitor asked for it: the address follows, and the keyboard goes to the line
+//   run       press its first action at once. The base run always starts by itself. A scenario
+//             does when the visitor pressed "Run the next scenario" (or Auto next did)
+//   atEnd     show the base run at its end, with nothing playing: for a visitor with reduced
+//             motion, and for an address that opens a box or a part of it
+async function start(one, { byPress = false, run = false, atEnd = false } = {}) {
   const mine = ++turn;
-  const stop = STOPS.find((one) => one.number === Number(number)) ?? STOPS[0];
   current?.end();
   current = null;
-  // The stylesheets can tell which situation this is: <html data-stop="3">. A situation's own
-  // class ("stop-3") is set by its script, and taken off here when another one starts.
+  // The stylesheets can tell what is on the page: <html data-scenario="3">, or "base". A
+  // scenario's own class ("scenario-3") is set by its script, and taken off here.
   const page = document.documentElement;
-  page.dataset.stop = String(stop.number);
-  for (const name of [...page.classList]) if (/^stop-\d$/.test(name)) page.classList.remove(name);
-  situationButtons.forEach((button, index) => button.setAttribute("aria-pressed", String(STOPS[index] === stop)));
-  document.title = `agent-ops-harness: ${stop.claim.toLowerCase()}`;
-  if (byPress) history.replaceState(null, "", stopAddress(stop.number));
-  // Everything a situation fills is emptied.
-  actions.replaceChildren();
-  wholeActions.replaceChildren();
+  page.dataset.scenario = one.id;
+  page.dataset.turn = "false";
+  for (const name of [...page.classList]) if (/^scenario-\d$/.test(name)) page.classList.remove(name);
+  showPath(one);
+  document.title = `agent-ops-harness: ${one.claim.toLowerCase()}`;
+  if (byPress) history.replaceState(null, "", addressOf(one) || location.pathname);
+  // Everything a recording fills is emptied.
   evidence.replaceChildren();
   own.replaceChildren(ownLabel);
-  ownLabel.hidden = true;
+  own.hidden = true;
   lineLead = null;
+  chainNote.hidden = true;
   boxPanel.show(null);
   chain.select(null);
   chart.select(null);
@@ -317,6 +383,7 @@ async function start(number, { byPress = false } = {}) {
   player.reset();
   setPhase("loading");
   say(WORDS.loading);
+  next.show({ label: null, what: WORDS.step.loading });
 
   main.setAttribute("aria-busy", "true");
   try {
@@ -326,56 +393,65 @@ async function start(number, { byPress = false } = {}) {
       blocksPlace.replaceChildren(blocks.root);
       wholeTitle.textContent = WORDS.whole(blocks.count.parts, blocks.count.blocks);
     }
-    const { default: play } = await import(`./stops/${stop.file}.js`);
+    const { default: play } = await import(`./scenarios/${one.file}.js`);
     if (mine !== turn) return;
-    current = makeStage(system, stop);
-    const firstScreen = new Promise((resolve) => (current.onFirstAsk = resolve));
+    current = makeStage(system, one, { run: run || one === BASE, atEnd: atEnd && one === BASE });
+    const firstScreen = new Promise((resolve) => (current.onFirstScreen = resolve));
     const whole = play(current.stage);
     const own_ = current;
     whole.catch((error) => own_.ended || showProblem(error));
-    // The page is "ready" when the situation has drawn its first screen: when it first waits.
+    // The page is "ready" when it has drawn its first screen: when it first waits or plays.
     await Promise.race([firstScreen, whole]);
-    if (byPress && mine === turn) line.focus({ preventScroll: true });
+    // The keyboard goes to the line, so a screen reader reads it. Not when it is on the
+    // next-step button: there it stays, so Enter alone leads through the whole page.
+    if (byPress && mine === turn && !next.holdsFocus) line.focus({ preventScroll: true });
   } finally {
     if (mine === turn) main.removeAttribute("aria-busy");
   }
 }
 
+// The phase of what is on the page: loading, before, playing, waiting or ended. The
+// stylesheets and the checks read it from <html data-phase>. <html data-turn> says whether
+// the recording waits for the visitor.
 function setPhase(phase) {
   document.documentElement.dataset.phase = phase;
 }
 
-// The map of ten tiles that the tour had is gone (task 010). A situation's script may still
+// The map of ten tiles that the tour had is gone (task 010). A script may still
 // tell it things (`stage.map.setStatus(...)`): this stands in its place and does nothing. What
 // the page shows now is read straight from the recording, by loop-chain.js.
 const NO_MAP = new Proxy({}, { get: (target, key) => (key === "full" || key === "simple" ? NO_MAP : () => undefined) });
 
-// ---- The stage: what a situation's script can do. Every situation uses the same one.
+// ---- The stage: what a script can do. The base run and every scenario use the same one.
 //
 //   stage.loadScene(name, { only })     load a scene's recordings (scene.js). `only` names the ones to load now
 //   stage.loadMore(scene, name)         load one more recording of that scene
 //   stage.use(recording, { upTo })      put a recording on the page. `upTo` shows everything before that time, at once
-//   stage.simple({ parts, route })      what the situation adds to the ten parts of the whole system: its own words
+//   stage.simple({ parts, route })      what the scenario adds to the ten parts of the whole system: its own words
 //                                       for a part, its own way to open one
 //   stage.steps                         the story's steps (story-steps.js): set(list), add(list), upTo(count), rest()
 //   stage.say(words)                    the line
 //   stage.show(...elements)             the small place under the line: a change, a figure, a note. No argument empties it
 //   stage.figure(value, words)          one large number with a few words, for stage.show
 //   stage.lit(zone)                     which world of the map is lit: "world", "system", "people" or "all"
-//   await stage.ask(buttons, options)   put buttons beside the line and wait for a press. Gives back the pressed button's key
+//   await stage.ask(buttons, options)   offer buttons and wait for a press: the first main one is the next-step button,
+//                                       the others sit beside it as quieter buttons. Gives back the pressed button's key
 //   await stage.play(index, options)    play one of the visitor's steps of the recording. Gives back how it stopped
-//   await stage.end(options)            the situation's ending: the line, a figure, the way on, and quieter buttons
-//   stage.more(label, element)          something of the situation's own, one press away: a small control in the row
-//                                       under the six buttons. It opens `element` in a sheet. Gives back
+//   await stage.end(options)            the ending: the line, a figure, and quieter buttons. The next-step button leads on
+//   stage.more(label, element)          something of the scenario's own, one press away: a small control in the row
+//                                       under the band. It opens `element` in a sheet. Gives back
 //                                       { open(), close(), isOpen(), rename(words), button }
 //   stage.busy(words)                   something is loading: the line says so and the buttons go away
 //   stage.openPart(id, { pick })        open a part's pop-up. `pick(dialog)` may choose something in it once it is drawn
 //   stage.map                           the map (joinMaps): setStatus, setFlag, setLight ...
 //   stage.recording, stage.now          the recording on the page and its clock, in seconds
 //   stage.step(index)                   that step of the recording: { from, until }
-function makeStage(system, stop) {
+//
+// `one` is what plays: the base run or a scenario (an entry of PATH). `run` says that its
+// first action is pressed at once, `atEnd` that the base run is shown at its end (see `start`).
+function makeStage(system, one, { run = false, atEnd = false } = {}) {
   const scenes = {};
-  let ended = false; // true once the visitor has picked another situation
+  let ended = false; // true once the visitor has picked another one
   let recording = null;
   let now = BEFORE; // the recording's clock, in seconds
   let nextMoment = 0; // the first moment not yet shown
@@ -390,10 +466,12 @@ function makeStage(system, stop) {
   let total = 0; // how long the recording is, in seconds
   let sysBars = []; // when each of the 34 parts works in this recording (loop-chain.js)
   let usedParts = new Set(); // the parts this recording uses at all
-  let pending = null; // while the situation waits for the visitor: its buttons, and how to press one
-  let added = {}; // what the situation adds to the ten parts its script names (stage.simple)
+  let pending = null; // while the recording waits for the visitor: its buttons, their note, and how to press one
+  let ending = null; // at the ending: its quieter buttons, and how to press one
+  let runAtOnce = run; // is the first action still to be pressed by the page itself?
+  let added = {}; // what the scenario adds to the ten parts its script names (stage.simple)
   let levelsAt = 0; // when the opened boxes were last brought up to date
-  let recordedNote = null; // the recording's honest line, from the situation's script
+  let recordedNote = null; // the recording's honest line, from the script
   let limit = Infinity; // how many of the recording's events count: all of them, but for an instant shown in its order
   let holds = []; // the instants of this recording whose events are shown in their order
   let served = new Set(); // the instants that have been shown
@@ -414,7 +492,7 @@ function makeStage(system, stop) {
     if (pick) whenDrawn(dialog, () => pick(dialog));
   };
 
-  // What a situation's script says about one of the ten parts it names, with what it added.
+  // What a script says about one of the ten parts it names, with what it added.
   const about = (id) => ({ ...MAP_PARTS[id], ...added[id], id });
 
   // Is a model of a recording a scripted stand-in? The recording says so, and so does its name.
@@ -459,9 +537,9 @@ function makeStage(system, stop) {
   // The steps name the ten parts of part-words.js: a card shows the words of the part that stands behind it.
   const stepsOfPart = (card) => reached().filter((step) => step.card === card || step.parts.some((name) => CARD_OF[name] === card));
   const notesOfPart = (card) => stepsOfPart(card).map((step) => step.line);
-  // A step may have a record of its own, which its situation draws: a sheet, with the words
+  // A step may have a record of its own, which its scenario draws: a sheet, with the words
   // for its button (`record: { open, label }`). It is a way down from the step's box and from
-  // the cards of its parts, once the step is reached. (Situation 6: "Show why it was called in".)
+  // the cards of its parts, once the step is reached. (Scenario 5: "Show why it was called in".)
   const ownRecords = (steps) => steps.filter((step) => step.record?.open && step.record.label).map((step) => ({ label: step.record.label, onPress: step.record.open })).filter((one, index, all) => all.findIndex((other) => other.label === one.label) === index);
 
   // ---- Level 2: the opened box of the chain, and the opened part of the whole system.
@@ -474,8 +552,10 @@ function makeStage(system, stop) {
     const box = BOXES.find((one) => one.id === id);
     const at = chainAt(recording, now, limit).boxes[id];
     const inside = insideOf(id, recording, now, limit);
-    const reached = at.state !== "none" || Boolean(at.words);
-    // The spec of this recording may open in the situation's own way (the spec one run wrote).
+    // A box the base run does not have is a stage of the loop: it says so, and shows nothing of a run.
+    const apart = at.look === "apart";
+    const reached = !apart && (at.state !== "none" || Boolean(at.words));
+    // The spec of this recording may open in the script's own way (the spec one run wrote).
     const spec = id === "published" ? about("spec") : null;
     const ownSpec = spec?.open && (spec.ready?.() ?? true) ? [{ label: spec.shows ?? "Read the spec", onPress: spec.open }] : [];
     return {
@@ -498,8 +578,9 @@ function makeStage(system, stop) {
       change: inside.change,
       facts: inside.facts,
       notes: reached ? notesOfBox(id) : [],
-      empty: reached ? null : WORDS.notReached,
-      records: [...ownSpec, ...ownRecords(stepsOfBox(id)), ...box.opens.map(([part, label]) => ({ label, onPress: () => openPart(part) }))],
+      empty: reached ? null : apart ? WORDS.apart : WORDS.notReached,
+      // A box the base run does not have has no record in it: its ways into the records are left out.
+      records: apart ? [] : [...ownSpec, ...ownRecords(stepsOfBox(id)), ...box.opens.map(([part, label]) => ({ label, onPress: () => openPart(part) }))],
       openStep,
       // One run on its own: the page's time chart already shows these very steps.
       chartAbove: isLoneRun(recording),
@@ -610,11 +691,11 @@ function makeStage(system, stop) {
     });
   };
 
-  // ---- A situation's own controls: a small button in the row under the six situations.
-  // It opens the situation's own piece (a chooser, a table) in a sheet over the page.
+  // ---- A scenario's own controls: a small button in the row under the band.
+  // It opens the scenario's own piece (a chooser, a table) in a sheet over the page.
   const drawer = (label, element) => {
     const name = el("span", { text: label });
-    const button = el("button", { type: "button", class: "quiet-button situation-own-button", "aria-haspopup": "dialog" }, name, icon("maximize-2"));
+    const button = el("button", { type: "button", class: "quiet-button scenario-own-button", "aria-haspopup": "dialog" }, name, icon("maximize-2"));
     let sheet = null;
     const open = ({ scroll = true } = {}) => {
       // A piece that the tour opened by itself under the page is one press away here.
@@ -624,7 +705,7 @@ function makeStage(system, stop) {
     };
     const close = () => sheet?.close(true);
     button.addEventListener("click", () => open());
-    ownLabel.hidden = false;
+    own.hidden = false;
     own.append(button);
     return { button, block: element, rename: (words) => (name.textContent = words), open, close, isOpen: () => Boolean(sheet) };
   };
@@ -632,7 +713,7 @@ function makeStage(system, stop) {
   // ---- The player.
 
   // One moment of the recording has been reached. While it plays, the moment may start a step
-  // of the story, and the situation may have words for it. What the page shows is not set
+  // of the story, and the script may have words for it. What the page shows is not set
   // here: the chain, the charts and the blocks are read from the recording at the clock's time.
   const showMoment = (moment, quietly) => {
     if (quietly) return;
@@ -640,6 +721,10 @@ function makeStage(system, stop) {
     const words = playing?.lines?.(moment);
     if (words) say(words);
   };
+
+  // Is something moving by itself now: the recording, or Auto next counting down to its press?
+  // Then the one Play or Pause button says Pause.
+  const isGoing = () => (Boolean(playing) && running) || (next.auto.counting && !next.auto.paused);
 
   // What the page shows at this moment: the chain, both time charts, the map's counts, the clock.
   const showCounts = () => {
@@ -659,7 +744,7 @@ function makeStage(system, stop) {
       step: box ? `${box.name}: ${at.boxes[box.id].words || STATES[at.boxes[box.id].state].words}` : WORDS.status.before,
       share: chartNow.place(Math.max(now, 0)),
       time: WORDS.of(seconds(Math.min(Math.max(now, 0), total)), seconds(total)),
-      playing: Boolean(playing) && running,
+      playing: isGoing(),
     });
     showLevels();
   };
@@ -754,7 +839,7 @@ function makeStage(system, stop) {
       if (how) return finish(how, moment);
     }
     showCounts();
-    // The last step of the story gets its time too, before the situation goes on.
+    // The last step of the story gets its time too, before the script goes on.
     if (now >= endOf(step)) {
       if (heldEnough()) return finish("end");
       now = endOf(step);
@@ -769,29 +854,45 @@ function makeStage(system, stop) {
     requestAnimationFrame(tick);
   };
 
-  // A button. A main button ignores presses for a moment after it appears (see ARM_MS).
-  const button = ({ label, look = "main", href = null }, onPress) => {
-    const className = look === "main" ? "button" : look === "outline" ? "button outline" : "quiet-button";
-    const one = href ? el("a", { class: className, href, text: label }) : el("button", { type: "button", class: className, text: label });
-    if (look !== "quiet" && !firstScreen) arm(one);
-    one.addEventListener("click", (event) => {
-      if (one.hasAttribute("data-arming")) return event.preventDefault();
-      if (!href) onPress();
-    });
-    return one;
-  };
+  // ---- The next step (next-step.js): what the one button says at this moment, the quieter
+  // buttons beside it, and the line that says what is happening and what a press will do.
+  //
+  //   the base run, playing or ended    "Run the first scenario"
+  //   a scenario, not started           its own first action
+  //   the recording waits               the main answer, and the other answers beside it
+  //   a scenario is playing             no button: "Playing", with Pause
+  //   a scenario has ended              "Run the next scenario", with its name in small words
+  //   scenario 5 has ended              "Back to the base run", and a quiet link to the numbers
+  const after = PATH[PATH.indexOf(one) + 1] ?? null;
+  const onward = () => (after ? start(after, { byPress: true, run: true }) : start(BASE, { byPress: true }));
+  // The buttons a script offered that answer it: not a link, not one that only opens a pop-up.
+  const answersOf = (buttons) => buttons.filter((button) => button.look !== "quiet" && !button.href && !button.open && !button.go);
+  // A script's button as a quieter button beside the next step.
+  const quieter = (button, onPress) => ({ label: button.label, href: button.href ?? null, press: button.open ? () => openPart(button.open) : button.go ? button.go : () => onPress(button.key) });
 
-  // Put buttons in their place: the main ones in a row, the quiet ones after them, one small line under them.
-  const offer = (buttons, note, onPress) => {
-    // A button with `open` opens that part's pop-up, one with `go` does something of the
-    // page's own, and the wait goes on. Any other button ends the wait.
-    const press = (one) => () => (one.open ? openPart(one.open) : one.go ? one.go() : onPress(one.key));
-    const made = buttons.map((one) => ({ ...one, element: button(one, press(one)) }));
-    const loud = made.filter((one) => one.look !== "quiet").map((one) => one.element);
-    const quiet = made.filter((one) => one.look === "quiet").map((one) => one.element);
-    actions.replaceChildren(el("div", { class: "now-buttons" }, loud, quiet), note ? el("p", { class: "now-note", text: note }) : "");
-    // The main buttons once more, in the head of the whole system: a press does the same thing.
-    wholeActions.replaceChildren(...buttons.filter((one) => one.look !== "quiet").map((one) => button(one, press(one))));
+  const showNext = () => {
+    const phase = document.documentElement.dataset.phase;
+    const words = WORDS.step;
+    const more = (ending?.more ?? []).map((button) => quieter(button, ending.press));
+    const isTurn = Boolean(pending) && !playing;
+    document.documentElement.dataset.turn = String(isTurn);
+    if (one === BASE && (phase === "playing" || phase === "ended")) {
+      // The base run: the next step is the first scenario, while it plays and once it rests.
+      next.show({ label: words.first, sub: after.claim, press: onward, others: more, playing: phase === "playing", paused: !running, what: phase === "playing" ? words.base.what : atEnd ? words.base.shown : words.base.rests, does: words.base.does(after) });
+    } else if (phase === "playing") {
+      next.show({ label: null, playing: true, paused: !running, what: running ? words.playing : words.paused });
+    } else if (phase === "ended") {
+      const numbers = { label: WORDS.numbers, href: WORDS.overview };
+      next.show({ label: after ? words.next : words.back, sub: after?.claim ?? null, press: onward, others: after ? more : [numbers, ...more], what: after ? words.ended(one) : words.last(one), does: after ? words.runs(after) : words.toBase, last: !after });
+    } else if (pending) {
+      // The recording waits for the visitor: the first answer is the next step.
+      const [first] = answersOf(pending.buttons);
+      const others = pending.buttons.filter((button) => button !== first).map((button) => ({ ...quieter(button, pending.press), answer: answersOf(pending.buttons).includes(button) }));
+      const does = phase === "before" ? words.starts(first.label) : (pending.note ?? words.answers(first.label));
+      next.show({ label: first.label, press: () => pending.press(first.key), others, turn: true, what: phase === "before" ? words.ready(one) : words.waits, does });
+    } else next.show({ label: null, what: words.loading });
+    player.paint({ playing: isGoing() });
+    player.place();
   };
 
   // Does the recording hold a wait that the player runs through?
@@ -802,32 +903,35 @@ function makeStage(system, stop) {
       return own_.slice(0, asked < 0 ? own_.length : asked + 1).some((moment, index, list) => index > 0 && moment.t - list[index - 1].t > QUIET_SECONDS);
     });
 
-  // The one button that is Play or Pause (both copies of it call this).
+  // The one button that is Play or Pause (every copy of it calls this).
+  //   while Auto next counts down   it pauses the countdown, and lets it go on
   //   while the recording plays     it pauses, and plays on
-  //   before anything has played    it presses the situation's own button
-  //   at the ending                 it plays the situation again
-  //   while the situation waits     it presses the one button there is. Where the visitor has a
+  //   at the ending                 it plays the same one again
+  //   while the recording waits     it presses the one answer there is. Where the visitor has a
   //                                 choice (approve or reject), it leads up to that choice
   const toggle = () => {
+    if (next.auto.counting) return next.togglePause();
     if (playing) {
       if (running) running = false;
       else resume();
       showStatus(running ? "playing" : "paused");
-      return player.paint({ playing: running });
+      return showNext();
     }
-    if (document.documentElement.dataset.phase === "ended") return start(stop.number, { byPress: true });
-    const main_ = (pending?.buttons ?? []).filter((one) => one.look !== "quiet" && !one.href && !one.open && !one.go);
-    if (main_.length === 1) return pending.press(main_[0].key);
+    if (document.documentElement.dataset.phase === "ended") return start(one, { byPress: true, run: true });
+    const answers = answersOf(pending?.buttons ?? []);
+    if (answers.length === 1) return pending.press(answers[0].key);
     line.scrollIntoView({ block: "center", behavior: reducedMotion.matches ? "auto" : "smooth" });
-    actions.querySelector("button, a")?.focus({ preventScroll: true });
+    next.root.querySelector(".next-step")?.focus({ preventScroll: true });
   };
   againButton.hidden = true;
-  againButton.onclick = () => start(stop.number, { byPress: true });
+  againButton.onclick = () => start(one, { byPress: true, run: true });
 
   const real = {
     system,
     map: NO_MAP,
-    stop,
+    scenario: one,
+    // True when the base run is to be shown at its end, with nothing playing (see `start`).
+    atEnd,
     steps,
     // A script may want to know when a step's state changes: stage.onSteps = () => ...
     onSteps: null,
@@ -876,12 +980,16 @@ function makeStage(system, stop) {
       chain.select(pressedBox);
       chart.select(pressedBox);
       showRecordingLabel();
+      // The base run lights three boxes. One sentence over the chain says why the rest stay quiet.
+      const lit = isBaseRun(recording) ? BOXES.filter((box) => chainAt(recording, Infinity).boxes[box.id].look !== "apart").length : 0;
+      chainNote.hidden = !lit;
+      chainNote.textContent = lit ? WORDS.baseChain(lit, BOXES.length) : "";
       showLevels(true);
     },
 
-    // What the situation adds to the ten parts of the whole system:
+    // What the scenario adds to the ten parts of the whole system:
     //   parts  [{ id, says, open, ready, touched, shows }]  by the part's id
-    //   route  (id, model) => a part's id: the situation's own rule for where a thing of the recording shows
+    //   route  (id, model) => a part's id: the scenario's own rule for where a thing of the recording shows
     simple({ parts = [] } = {}) {
       added = Object.fromEntries(parts.filter((one) => typeof one !== "string").map((one) => [one.id === "published" ? "spec" : one.id, one]));
       showLevels(true);
@@ -894,7 +1002,7 @@ function makeStage(system, stop) {
     figure: (value, words) => el("p", { class: "figure-line" }, el("strong", { text: value }), ` ${words}`),
     dollars,
     lit() {},
-    // A situation may ask for a speed of its own before its first play (a very short recording
+    // A script may ask for a speed of its own before its first play (a very short recording
     // plays as fast as it happened). The visitor's own choice, made after that, stays.
     speed(wanted) {
       player.ask(wanted);
@@ -904,16 +1012,17 @@ function makeStage(system, stop) {
     // Something is loading: say so on the line, and take the buttons away until the next ask.
     busy(words = WORDS.loading) {
       say(words);
-      actions.replaceChildren();
-      wholeActions.replaceChildren();
+      [pending, ending] = [null, null];
+      showNext();
     },
 
-    // Put buttons beside the line and wait for the visitor. Each button is { key, label, look, href, open }:
-    // `look` is "main" (the default), "outline" or "quiet". A button with `open` (a part's id) opens
-    // that part's pop-up, and the wait goes on.
+    // Offer buttons and wait for the visitor. Each button is { key, label, look, href, open }:
+    // `look` is "main" (the default), "outline" or "quiet". The first main one is the next-step
+    // button. The others sit beside it as quieter buttons. A button with `open` (a part's id)
+    // opens that part's pop-up, and the wait goes on.
     // `note` is one small line. Before the visitor has acted it is the recording's honest line, and
-    // it goes behind "About this recording". While the situation waits for an answer, it says what
-    // the answers do, and it sits under them.
+    // it goes behind "About this recording". While the recording waits for an answer, it says what
+    // the answers do: it is the second half of the line beside the next-step button.
     // `phase` is "before" (the default the first time) or "waiting".
     ask(buttons, { note = null, phase = null } = {}) {
       setPhase(phase ?? (firstScreen ? "before" : "waiting"));
@@ -928,10 +1037,18 @@ function makeStage(system, stop) {
           pending = null;
           resolve(key);
         };
-        pending = { buttons, press };
-        offer(buttons, isBefore ? null : note, press);
-        session.onFirstAsk?.();
-        session.onFirstAsk = null;
+        [pending, ending] = [{ buttons, press, note: isBefore ? null : note }, null];
+        // The first action is pressed by the page itself: the base run starts at once, and so
+        // does a scenario the visitor asked to run ("Run the next scenario").
+        const [first] = answersOf(buttons);
+        if (isBefore && runAtOnce && first) {
+          runAtOnce = false;
+          return press(first.key);
+        }
+        runAtOnce = false;
+        showNext();
+        session.onFirstScreen?.();
+        session.onFirstScreen = null;
       });
     },
 
@@ -939,14 +1056,14 @@ function makeStage(system, stop) {
     // `lines(moment)` may give the line's words for a moment as it is shown.
     // `stopAt(moment)` may stop the step early, at a moment the script wants the visitor to see.
     // `from` starts the step later than its own start (to carry on after such an early stop).
-        // It gives back { stopped, moment }: "request" (a person is asked), "asked" (stopAt said so) or "end".
-    play(index, { lines = null, stopAt = null, from = null } = {}) {
+        // `atOnce` shows the step's end with nothing playing.
+    // It gives back { stopped, moment }: "request" (a person is asked), "asked" (stopAt said so) or "end".
+    play(index, { lines = null, stopAt = null, from = null, atOnce = false } = {}) {
       firstScreen = false;
       pending = null;
       const step = recording.steps[index];
       setPhase("playing");
-      actions.replaceChildren();
-      wholeActions.replaceChildren();
+      [pending, ending] = [null, null];
       againButton.hidden = false;
       // A step that ended before this press needs no more time on the screen.
       heldFor = Infinity;
@@ -962,8 +1079,11 @@ function makeStage(system, stop) {
       return new Promise((done) => {
         playing = { step, lines, stopAt, done };
         if (from === null) jumpTo(step.from);
-        if (reducedMotion.matches) {
+        session.onFirstScreen?.();
+        session.onFirstScreen = null;
+        if (reducedMotion.matches || atOnce) {
           // With reduced motion nothing plays. The page goes straight to where this step stops.
+          // (`atOnce` asks for the same: the base run shown at its end.)
           while (nextMoment < recording.moments.length && recording.moments[nextMoment].t < endOf(step)) {
             const moment = recording.moments[nextMoment++];
             now = moment.t;
@@ -978,10 +1098,12 @@ function makeStage(system, stop) {
         }
         showStatus("playing");
         resume();
+        showNext();
       });
     },
 
-    // The ending of the situation: what just happened, one figure, the way on, and quieter buttons.
+    // The ending: what just happened, one figure, and quieter buttons. The next-step button
+    // leads on by itself: to the next scenario, or back to the base run after the last one.
     // `more` is a list of quiet buttons { key, label } or { label, open }. It gives back the key of the one pressed.
     end({ words, figure = null, more = [] } = {}) {
       setPhase("ended");
@@ -991,17 +1113,20 @@ function makeStage(system, stop) {
       story.finish();
       showCounts();
       showLevels(true);
-      const next = STOPS[stop.number] ?? null;
-      const onward = next ? { label: WORDS.next(next.claim), go: () => start(next.number, { byPress: true }) } : { label: WORDS.numbers(STOPS.length), href: WORDS.overview };
+      // It has been seen to an end: its place on the path gets its tick.
+      seen.add(one.id);
+      showPath(one);
       return new Promise((resolve) => {
-        offer([onward, ...more.map((one) => ({ ...one, look: "quiet" }))], null, resolve);
-        line.focus({ preventScroll: true });
+        [pending, ending] = [null, { more, press: resolve }];
+        showNext();
+        session.onFirstScreen?.();
+        session.onFirstScreen = null;
       });
     },
   };
 
-  // The script gets the stage through a switch: once the visitor has picked another
-  // situation, whatever the old script still asks of its stage does nothing.
+  // The script gets the stage through a switch: once the visitor has picked another one,
+  // whatever the old script still asks of its stage does nothing.
   stage = new Proxy(real, {
     get: (target, key) => (ended ? NOTHING : target[key]),
     set: (target, key, value) => {
@@ -1012,16 +1137,23 @@ function makeStage(system, stop) {
 
   session = {
     stage,
-    onFirstAsk: null,
+    onFirstScreen: null,
     pressBox,
     openCard,
     openStep,
     toggle,
+    // Auto next was switched, paused or has pressed: the Play or Pause button and the status follow.
+    repaint() {
+      player.paint({ playing: isGoing() });
+      player.place();
+    },
     get ended() {
       return ended;
     },
-    // The visitor picked another situation: this one stops where it is.
+    // The visitor picked another one: this one stops where it is. If any of it has played,
+    // the visitor has seen it: its place on the path gets its tick.
     end() {
+      if (!firstScreen) seen.add(one.id);
       ended = true;
       running = false;
       playing = null;
@@ -1041,25 +1173,34 @@ function whenDrawn(dialog, then) {
   watcher.observe(dialog, { attributes: true, attributeFilter: ["data-drawn"] });
 }
 
-// Mark an element as just shown. Until the mark is taken off again, its presses are ignored (see ARM_MS).
-function arm(element) {
-  element.setAttribute("data-arming", "");
-  setTimeout(() => element.removeAttribute("data-arming"), ARM_MS);
-}
+// ---- The start: what the address asks for.
+//   no scenario in it    the base run, which starts at once. With reduced motion it does not
+//                        start by itself: the page shows it at its end
+//   ?scenario=3          that scenario, selected and waiting for its first action
+//   ?stop=4              an old address: the old first one is the base run, the old second to
+//                        sixth are scenarios 1 to 5. The address is put right
+//   ?box=detect, ?part=langsmith   that box or part opens at once. With no scenario named it
+//                        opens on the base run at its end, so it has its result in it
+//   #whole-system        scroll to the whole system
 
-// ---- The start: the situation the address asks for (?stop=3), or the first one.
-// An address may also open a box or a part at once: ?box=detect, ?part=routine.
-
-// A link on the page itself that names a situation plays it here, with no new page.
+// A link on the page itself that names a scenario opens it here, with no new page.
 document.addEventListener("click", (event) => {
-  const link = event.target.closest?.('a[href^="?stop="]');
+  const link = event.target.closest?.('a[href^="?scenario="]');
   if (!link || event.defaultPrevented || event.metaKey || event.ctrlKey) return;
   event.preventDefault();
-  start(new URLSearchParams(link.getAttribute("href").slice(1)).get("stop"), { byPress: true });
-  document.querySelector(".situations").scrollIntoView({ block: "start", behavior: reducedMotion.matches ? "auto" : "smooth" });
+  start(askedFor(new URLSearchParams(link.getAttribute("href").slice(1))), { byPress: true });
+  pathNav.scrollIntoView({ block: "start", behavior: reducedMotion.matches ? "auto" : "smooth" });
 });
 
-start(asked.get("stop") ?? STOPS[0].number)
+const first = askedFor(asked) ?? BASE;
+if (asked.has("stop")) {
+  // An old address is put right: the scenario first, then whatever else it named (a box, a part).
+  asked.delete("stop");
+  const rest = asked.toString();
+  const search = [first.number ? `scenario=${first.number}` : "", rest].filter(Boolean).join("&");
+  history.replaceState(null, "", `${location.pathname}${search ? `?${search}` : ""}${location.hash}`);
+}
+start(first, { atEnd: reducedMotion.matches || asked.has("box") || asked.has("part") })
   .then(() => {
     if (asked.get("box") && BOXES.some((box) => box.id === asked.get("box"))) current?.pressBox(asked.get("box"));
     // A part of the whole system, by its id in the data (?part=langsmith): its pop-up opens.
