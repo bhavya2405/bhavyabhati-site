@@ -359,8 +359,15 @@ export function drawTimeChart({ name, rows, onPress = null, note = HOW_TO_READ }
   const tidy = () => {
     const edges = [-Infinity, -Infinity, -Infinity];
     let rows = 0;
+    const room = lengths.getBoundingClientRect();
     for (const label of lengths.children) {
       label.dataset.row = "1";
+      // A length stands over the middle of its strip. Where that would carry it out of the
+      // chart (a strip at the chart's very end, on a phone), it is moved back in (task 014c).
+      label.style.translate = "";
+      const out = label.getBoundingClientRect();
+      const shift = out.right > room.right ? room.right - out.right : out.left < room.left ? room.left - out.left : 0;
+      if (shift) label.style.translate = `${shift.toFixed(1)}px`;
       const box = label.getBoundingClientRect();
       const free = edges.findIndex((edge) => box.left >= edge + LABEL_ROOM);
       const row = free < 0 ? edges.length - 1 : free;

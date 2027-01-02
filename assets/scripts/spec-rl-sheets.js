@@ -8,6 +8,7 @@
 //                and the field's own lines in the spec, before and after
 //   openPage     the docs page: its vendor, its endpoint, my edit, the vendor's live page
 //   openRuns     every recorded run of this page, each with the way into its trace
+//   openMemory   the memory: what it means here, what it holds now, and the tips in it
 //   openAbout    what spec-rl is, in short
 //
 // Every number, name and quote comes from data/spec-rl/. Nothing is typed in here but words.
@@ -158,7 +159,9 @@ export function openFields(opener, { page, draft, again = null, repeat = null })
 
 // ---- The docs page ----
 
-export function openPage(opener, { page, draft, again }) {
+// `draft` is the trace of the draft run, the first change. `run` is the trace of the run on
+// the chain where that is another one, or null.
+export function openPage(opener, { page, draft, run = null }) {
   // One idea per row: a page's id is a row, in the mono face, and its version is the next row.
   const read = (who, trace) => [
     [`${who} read`, el("code", { text: trace.run.page.id })],
@@ -177,8 +180,8 @@ export function openPage(opener, { page, draft, again }) {
         ["the vendor", page.vendor],
         ["the endpoint", el("span", { class: "first-endpoint" }, el("strong", { text: page.endpoint.method }), ` ${page.endpoint.path}`)],
         ["my edit", `To stand in for a docs page that changes, ${editWords(page.edit)}`],
-        ...read("the draft run", draft),
-        ...read("the run with tips", again),
+        ...read("the first change, the draft run,", draft),
+        ...(run ? read(`run ${run.id}${run.run.notes ? ", with tips," : ", without tips,"}`, run) : []),
         ["its group", dataWords(page.group, ["practice-pages", "exam-pages"])],
         ["its id in spec-rl", el("code", { text: page.page })],
       ]),
@@ -190,28 +193,30 @@ export function openPage(opener, { page, draft, again }) {
 
 // ---- Every recorded run of this page ----
 
-// `play` is the loaded play (spec-rl-runs.js). The runs that are not on the chain now (the
-// other repeat, and the runs without tips) are listed from the page's own entry.
+// `play` is the loaded play (spec-rl-runs.js). Every run of the page is listed from the
+// page's own entry, and the ones on the chain now say so.
 export function openRuns(opener, { page, play, note }) {
-  let sheet = null;
+  const onChain = new Set([play.run.id, ...play.calls.map((call) => call.id)]);
   const row = (id, words, state = null) => {
     // The mark is the chain's own mark for that state: a check, a cross, or the sign for "blocked".
-    const button = el("button", { type: "button", class: "step-open quiet spec-rl-run", "aria-haspopup": "dialog" }, icon("list-tree"), el("span", {}, el("strong", { text: /^\d/.test(id) ? `Run ${id}` : `Call ${id}` }), " ", el("span", { class: "about-value", text: words })), state ? el("span", { class: "pass-mark", "data-state": state }, icon(STATES[state].mark)) : null);
+    const button = el("button", { type: "button", class: "step-open quiet spec-rl-run", "aria-haspopup": "dialog" }, icon("list-tree"), el("span", {}, el("strong", { text: /^\d/.test(id) ? `Run ${id}` : `Call ${id}` }), " ", el("span", { class: "about-value", text: `${words}${onChain.has(id) ? ". On the chain now" : ""}` })), state ? el("span", { class: "pass-mark", "data-state": state }, icon(STATES[state].mark)) : null);
     button.addEventListener("click", () => openTrace(traceFile(id), { opener, title: `${pageName(page)}: ${words}` }));
     return el("li", {}, button);
   };
   const graded = (passed) => (passed ? "passed" : "did not pass");
-  const draft = play.first.trace.run;
+  const draft = play.draft.run;
+  const draftPassed = Boolean(draft.grades?.at(-1)?.passed);
   const rows = [
-    row(play.first.id, `the draft the tips were written about. ${bareModel(draft.model)}, no tips, ${draft.started_at.slice(0, 10)}, ${draft.task}: ${graded(play.first.grade?.passed)}`, play.first.grade?.passed ? "done" : "failed"),
+    row(play.draft.id, `the first change: the draft the tips were written about. ${bareModel(draft.model)}, no tips, ${draft.started_at.slice(0, 10)}, ${draft.task}: ${graded(draftPassed)}`, draftPassed ? "done" : "failed"),
     // An answer that code refused is not a failure: code stopped it on purpose.
-    ...play.calls.map((call) => row(call.id, `the notes writer, ${call.trace.run.model}, ${call.trace.run.started_at.slice(0, 10)}, ${call.trace.run.task}: ${call.trace.run.outcome.status}`, call.saved ? "done" : call.steps.some((step) => step.state === "failed") ? "failed" : "blocked")),
+    ...play.writers.map((call) => row(call.id, `the notes writer, ${call.trace.run.model}, ${call.trace.run.started_at.slice(0, 10)}, ${call.trace.run.task}: ${call.trace.run.outcome.status}`, call.saved ? "done" : call.steps.some((step) => step.state === "failed") ? "failed" : "blocked")),
     ...page.repeats.flatMap((one) => [
-      row(one.trace_without_notes, `repeat ${count(one.repeat)}, without tips: ${graded(one.passed_without_notes)}`, one.passed_without_notes ? "done" : "failed"),
-      row(one.trace_with_tips, `repeat ${count(one.repeat)}, with tips: ${graded(one.passed_with_tips)}${one.trace_with_tips === play.again.id ? ". On the chain now" : ""}`, one.passed_with_tips ? "done" : "failed"),
+      row(one.trace_with_tips, `the next change, repeat ${count(one.repeat)}, with tips: ${graded(one.passed_with_tips)}`, one.passed_with_tips ? "done" : "failed"),
+      row(one.trace_without_notes, `the same change with no memory, repeat ${count(one.repeat)}: ${graded(one.passed_without_notes)}`, one.passed_without_notes ? "done" : "failed"),
     ]),
   ];
-  sheet = openSheet({
+  const playing = [`run ${play.run.id}`, ...play.calls.map((call) => `call ${call.id}`)];
+  return openSheet({
     icon: "circle-play",
     name: "Recording",
     question: "Which runs are these?",
@@ -219,12 +224,41 @@ export function openRuns(opener, { page, play, note }) {
     opener,
     source: `${PAGES}, ${page.task}. Each run is a file in data/spec-rl/traces/.`,
     body: body(
-      el("p", {}, withTerms(`The chain plays ${count([play.first, play.again, ...play.calls].length)} [[recording|recordings]] of [[real-model|real models]]: run ${play.first.id}, then ${play.calls.map((call) => `call ${call.id}`).join(" and ")}, then run ${play.again.id}. They were made at different times, so the time chart shortens the gaps between them.`)),
+      el("p", {}, withTerms(`The chain plays ${count(playing.length)} ${playing.length === 1 ? "[[recording]]" : "[[recording|recordings]]"} of [[real-model|real models]] now: ${playing.join(", then ")}. ${playing.length > 1 ? "They were made at different times, so the time chart shortens the gap between them." : "The first change of this page has its own."}`)),
       el("ul", { class: "spec-rl-runs" }, rows),
       el("p", { class: "first-small", text: note }),
     ),
   });
-  return sheet;
+}
+
+// ---- The memory ----
+
+// `memory` is what the panel shows now (spec-rl-runs.js, memoryAt). `writer` is the trace of
+// the call whose answer was saved, or null. The tips are shown only while the memory holds them.
+export function openMemory(opener, { page, play, memory, writer }) {
+  const note = readNote(page.tips);
+  const text = note.map((part) => [part.head ? el("p", { class: "first-note-head", text: part.head }) : null, el("ul", {}, part.items.map((item) => el("li", { text: item })))]);
+  const given = page.repeats.map((one) => `run ${one.trace_with_tips}`).join(" and ");
+  openSheet({
+    icon: "database",
+    name: "The memory",
+    question: memory.holds ? "What is in the memory?" : "What is the memory?",
+    // The one place that says what "memory" means on this page.
+    line: "Memory here means this site's saved tips, kept page by page, and nothing more.",
+    opener,
+    source: `${memory.from}. The tips: ${PAGES}, ${page.task}`,
+    body: body(
+      facts([
+        ["now, in this change", `${memory.words}. ${memory.said}`],
+        ["what it can hold", "the text the stronger model wrote about this page's last draft: findings and tips"],
+        memory.holds && writer ? ["written by", `${writer.run.model}, call ${writer.id}, ${writer.run.started_at.slice(0, 10)}`] : null,
+        memory.holds ? ["given to", `${given}: each record says its prompt held tips`] : null,
+        ["the page", pageName(page)],
+      ]),
+      memory.holds ? el("div", { class: "first-note" }, text) : el("p", { class: "first-small", text: play.change === "alone" ? "This run was given no tips, so the memory is not shown here. The next change plays a run that was given them." : "It is empty at this point of the recording. It fills when Tips saved lights." }),
+      el("p", { class: "note-line", text: "The tips are a result. They were given to the model at run time only and are never training data." }),
+    ),
+  });
 }
 
 // ---- What spec-rl is ----

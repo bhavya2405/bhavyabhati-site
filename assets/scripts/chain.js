@@ -27,13 +27,16 @@
 //           as "not reached", and it says where it is used
 // A look is given with the box's words (`look` in `show`). LOOKS holds its mark and its tip.
 //
-// drawChain({ name, boxes, branch, returns, size, onPress }) gives back
+// drawChain({ name, boxes, branch, returns, under, size, onPress }) gives back
 //   { root, show(states, { retry, stopped }), select(id), button(id) }
 //   boxes    [{ id, name, belongs }], in order
 //   branch   ids of boxes that stand in one column, one under the other: the chain ends in
 //            one of them
 //   returns  { from, to, words }: a line under the chain that loops from the box `from` back
 //            to the box `to`
+//   under    { from, to, element }: a thing that sits in a row of its own under the chain, as
+//            wide as the boxes from `from` to `to`. The spec-rl page puts the memory there
+//            (task 014c). In a narrow frame it is as wide as the chain
 //   size     "large" for a page's chain, "small" for the chain inside an opened box
 //   onPress  (id, button) => ... called when a box is pressed
 //   show(states)  { id: { state, words, who, count, mono, look } } for every box. `count` is a
@@ -142,7 +145,7 @@ export function legendButton(kinds = []) {
 
 const SVG = "http://www.w3.org/2000/svg";
 
-export function drawChain({ name, boxes, branch = [], returns = null, size = "large", onPress = null }) {
+export function drawChain({ name, boxes, branch = [], returns = null, under = null, size = "large", onPress = null }) {
   const made = {};
   const draw = (box) => {
     const who = el("span", { class: "chain-box-who" });
@@ -197,6 +200,16 @@ export function drawChain({ name, boxes, branch = [], returns = null, size = "la
     back = el("li", { class: "chain-return", "data-used": "false" }, line, head, el("span", { class: "chain-return-words" }, icon("corner-up-left"), el("span", { text: returns.words })));
     back.style.gridColumn = `${to + 1} / ${from + 2}`;
     row.append(back);
+  }
+
+  // A thing under the chain: a row of its own, as wide as the boxes it belongs to.
+  if (under) {
+    const ids = cells.map((cell) => cell.querySelector(".chain-box").dataset.box);
+    const below = el("li", { class: "chain-under" }, under.element);
+    below.style.gridColumn = `${ids.indexOf(under.from) + 1} / ${ids.indexOf(under.to) + 2}`;
+    // How many boxes wide it is: the stylesheet places its two ends under the middle of the first and the last.
+    below.style.setProperty("--wide", String(ids.indexOf(under.to) - ids.indexOf(under.from) + 1));
+    row.append(below);
   }
 
   // A marker on the chain, after one box: where the loop stopped for a reason no box stands for.

@@ -78,7 +78,8 @@ const WORDS = {
     pick: "The worker dies mid-repair",
     before: "I kill the [[worker]], the program running the repair, after the agent's first run.",
     // The visitor's button plays a recording. Nothing is killed while they watch.
-    action: "Play the crash",
+    // It names the action (task 014c): the recording starts a worker that exits right after the diagnosis, as if it were killed.
+    action: "Kill the worker",
     // The honest line behind "Show what was recorded".
     note: "A recording of one repair on my test site, with the worker killed on purpose.",
     // The few words under each world's name on the map.
@@ -164,7 +165,8 @@ const WORDS = {
   guardrail: {
     pick: "A model forgets to submit",
     before: "A [[scripted-model|scripted model]] writes a spec and forgets to hand it in, so code must send it back.",
-    action: "Play the run",
+    // The recording's own action: "Run the agent once on the normal docs page." (task 014c).
+    action: "Run the agent once",
     note: "A recording of one run of the agent on my test site. The agent's code is the real code, and that is what this run tests: a script always does what is written.",
     story: { world: "the docs page, unchanged", system: "a scripted model forgets to submit", people: "no card is needed" },
     // One run on its own: the line says so, and that nothing on the page changes (task 011).

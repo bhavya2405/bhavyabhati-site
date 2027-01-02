@@ -112,7 +112,8 @@ export function makeNextStep({ speed = () => 1, onPause = () => {}, onAuto = () 
   const autoSwitch = el("button", { type: "button", class: "next-auto", role: "switch", "aria-checked": "false", title: WORDS.autoTitle }, el("span", { class: "next-auto-knob", "aria-hidden": "true" }), el("span", { text: WORDS.auto }));
   autoSwitch.hidden = reducedMotion.matches;
 
-  const root = el("div", { class: "next", role: "group", "aria-label": WORDS.spot }, el("div", { class: "next-row" }, band.turn, band.button, playing, autoSwitch), others, line);
+  const row = el("div", { class: "next-row" }, band.turn, band.button, playing, autoSwitch);
+  const root = el("div", { class: "next", role: "group", "aria-label": WORDS.spot }, row, others, line);
   const mini = el("span", { class: "next-mini" }, small.turn, small.button);
 
   // Is Auto next counting down to a press right now?
@@ -218,7 +219,8 @@ export function makeNextStep({ speed = () => 1, onPause = () => {}, onAuto = () 
     // Is the button out of the window? Then the mini player shows it (player.js). The header
     // covers the top of the window, so a button under it counts as out of sight.
     isOutOfSight() {
-      const box = (band.button.hidden ? root : band.button).getBoundingClientRect();
+      // The row is asked, not the spot: in a short window the spot has no box of its own (harness.css).
+      const box = (band.button.hidden ? row : band.button).getBoundingClientRect();
       return box.bottom < 64 || box.top > innerHeight;
     },
 

@@ -44,6 +44,7 @@
 
 import { el } from "./dom.js";
 import { icon } from "./icons.js";
+import { PATH, addressOf } from "./scenarios.js";
 
 // The top folder of the site. This file is in assets/scripts/, so that is two folders up.
 const ROOT = new URL("../../", import.meta.url);
@@ -70,6 +71,9 @@ const PROJECTS = [
       { name: "Every failure caught", line: "Each break, each attack, each alert.", to: `${HARNESS}failures/` },
     ],
     groups: [
+      // The base run and the five scenarios, each its own entry (task 014c). Their names are
+      // read from scenarios.js, so a scenario is named once. Each opens "Watch it run" on it.
+      { name: "Watch it run", entries: PATH.map((one) => ({ name: one.number ? `${one.number}. ${one.claim}` : one.claim, icon: one.number ? "circle-play" : "play", to: `${HARNESS}run/${addressOf(one)}` })) },
       {
         name: "The agent",
         entries: [
@@ -135,7 +139,7 @@ const PROJECTS = [
       {
         name: "The models",
         entries: [
-          { name: "Local model writes", icon: "cpu", to: `${SPEC_RL}run/?box=first` },
+          { name: "Local model writes", icon: "cpu", to: `${SPEC_RL}run/?box=write` },
           { name: "Sonnet writes tips", icon: "file-pen-line", to: `${SPEC_RL}run/?box=tips` },
           { name: "Every model's score", icon: "scale", to: `${SPEC_RL}data/#models` },
           { name: "Fresh runs", icon: "activity", to: `${SPEC_RL}data/#fresh` },
@@ -145,6 +149,7 @@ const PROJECTS = [
         name: "The pages",
         entries: [
           { name: "The pages", icon: "file-text", to: `${SPEC_RL}run/#pages` },
+          { name: "The memory", icon: "database", to: `${SPEC_RL}run/?box=saved` },
           { name: "By vendor", icon: "table", to: `${SPEC_RL}data/#pages` },
         ],
       },
@@ -211,7 +216,8 @@ const link = (to, attributes, ...children) => el("a", { href: new URL(to, ROOT).
 function drawPanel(project, id) {
   return el(
     "div",
-    { class: "site-panel", id, "data-name": project.name, hidden: true },
+    // How many smaller columns the panel has: the stylesheet lays them out (header.css).
+    { class: "site-panel", id, "data-name": project.name, hidden: true, style: `--groups: ${project.groups.length}; --rows: ${Math.ceil(project.groups.length / 2)}` },
     el("ul", { class: "site-panel-main", "aria-label": `${project.name}: its pages` }, project.main.map((entry) => el("li", {}, link(entry.to, {}, el("strong", { text: entry.name }), el("span", { text: entry.line }))))),
     project.groups.map((group, index) =>
       el(

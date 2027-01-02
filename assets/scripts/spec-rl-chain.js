@@ -3,50 +3,64 @@
 // projects/spec-rl/run/. The project's first page is its overview (spec-rl-overview.js),
 // which holds the score, what I tried and the limits (task 012).
 //
+// The point of the page is memory (task 014c). The first time a page changes, the local
+// model has no tips, gets it wrong, and a stronger model is called in. Its tips are saved.
+// The next time the page changes, the tips are already there, so the local model works alone
+// and the stronger model is not called. So every page plays twice on one fixed chain:
+//   the first change   the memory is empty. The stronger model lights, and the memory fills
+//   the next change    the memory has tips. The stronger model's box stays unlit
+// A quiet third choice plays the same change with no memory: a recorded run with no tips.
+//
 // It is built on the same backbone as the harness page (harness.js). Its rows, from top to
 // bottom, always in this order:
 //   the header         on every page of the site (header.js)
 //   the title          and one sentence
 //   the picker         the 18 pages: vendor, endpoint, and four pass marks each (#pages).
 //                      It is also where the visitor is: the page on screen is marked, and a
-//                      page already played carries the word "played". Under it, one small
-//                      row says "Page 3 of 18", and holds the page's repeats
+//                      page already played carries a small eye. Under it, one small row
+//                      holds which change plays, and which of the page's recorded runs
 //   the band           what is happening now, in one plain sentence. Beside it the next
 //                      step: one button that is always the next thing to do ("Play the next
-//                      page"), one line that says what the press will do, and the Auto next
-//                      switch (next-step.js). Under both, the replay's controls: Play or
-//                      Pause and the four speeds. The same controls come in as a mini player
-//                      under the header once the chain has left the window (player.js)
-//   the chain          Docs page -> Local model writes -> Code grades -> Sonnet writes tips ->
-//                      Local model again -> Code grades (chain.js, spec-rl-runs.js)
+//                      change", then "Play the next page"), one line that says what the press
+//                      will do, and the Auto next switch (next-step.js). Under both, the
+//                      replay's controls: Play or Pause and the four speeds. The same controls
+//                      come in as a mini player under the header once the chain has left the
+//                      window (player.js)
+//   the chain          Docs page -> Tips in memory? -> Local model writes -> Code grades ->
+//                      Sonnet writes tips -> Tips saved (chain.js, spec-rl-runs.js). Under
+//                      it, joined to "Tips in memory?" and "Tips saved", sits the memory: a
+//                      small panel that shows empty, or that it holds tips, and opens them
 //   the time chart     one bar per recorded step, from the steps' own times (timechart.js).
-//                      Under it, one line where the two runs are not one sitting on one page
+//                      Under it, one line where this run and the draft run are not one
+//                      sitting on one page
 //   the opened box     level 2: press a box and it opens here (level2.js). Its buttons open
 //                      level 3: the trace viewer the site already has (trace-dialog.js)
 //
-// Picking a page plays three recorded runs of it. Which ones, and why those, is written at
-// the top of spec-rl-runs.js.
+// Which recorded runs a change plays, and why those, is written at the top of spec-rl-runs.js.
 //
 // What plays when (task 014b, the same rules as "Watch it run"):
-//   - A visitor who arrives with no page in the address sees the first page start at once.
-//     With reduced motion it does not start by itself: the page is shown at its end.
+//   - A visitor who arrives with no page in the address sees the first change of the first
+//     page start at once. With reduced motion it does not start by itself: it is shown at its end.
 //   - An address that names a page opens it selected and waiting. It does not start by itself.
-//   - A visitor who only ever presses the next-step button plays all the pages in order.
-//     Auto next does the same by itself, and stops at the end of the last page.
+//   - A visitor who only ever presses the next-step button plays both changes of every page,
+//     in order. Auto next does the same by itself, and stops at the end of the last page.
 //
 // Addresses:
-//   ?page=<id>    that page is chosen, at rest         &repeat=2   its second run with tips
-//   ?box=<id>     that box is open. The page is then shown as it ended, so the box has its
-//                 result in it: docs, first, grade, tips, again, regrade
+//   ?page=<id>    that page is chosen, at rest         &change=2          its next change
+//   &repeat=2     its second recorded run              &change=no-memory  the same change, no tips
+//   ?box=<id>     that box is open. The change is then shown as it ended, so the box has its
+//                 result in it: docs, memory, write, grade, tips, saved
 //   #pages                            scroll to the picker
 //   #score #tried #limits             sent on to the overview, where those blocks are
 //   #step-1 to #step-4                the old page's four steps: the box that took its place
+//   ?box=first, again, regrade        the old chain's boxes: the box that took its place
 //
 // How the replay keeps time: a run took one to eight minutes, and the runs were made hours
-// apart. So the page does not play at real speed. The story is cut into "beats" (a run, its
-// grade, a call of the notes writer), and each beat is on the screen for the same few
-// seconds. The speed a visitor picks makes every beat shorter or longer. How long a light
-// stays on the screen is not a measurement: the real times are on the time chart.
+// apart. So the page does not play at real speed. The story is cut into "beats" (the page,
+// the look into the memory, a run, its grade, a call of the notes writer, the saving), and
+// each beat is on the screen for a few seconds. The speed a visitor picks makes every beat
+// shorter or longer. How long a light stays on the screen is not a measurement: the real
+// times are on the time chart.
 //
 // Front-end ideas used here, in plain words:
 // - `requestAnimationFrame(step)` asks the browser to call `step` before it next draws the
@@ -65,16 +79,17 @@ import { icon } from "./icons.js";
 import { drawLevel2 } from "./level2.js";
 import { makeNextStep } from "./next-step.js";
 import { makePlayer } from "./player.js";
-import { BOXES, apart, barsOf, chainAt, loadPlay, passes, silentRows, stepsInside, traceFile } from "./spec-rl-runs.js";
-import { editWords, openAbout, openFields, openPage, openRuns, openTips, pageName, readNote } from "./spec-rl-sheets.js";
+import { BOXES, CHANGES, apart, barsOf, chainAt, loadPlay, memoryAt, passes, silentRows, stepsInside, tipsIn, traceFile } from "./spec-rl-runs.js";
+import { editWords, openAbout, openFields, openMemory, openPage, openRuns, openTips, pageName, readNote } from "./spec-rl-sheets.js";
 import { plainTerms } from "./terms.js";
 import { drawTimeChart } from "./timechart.js";
 import { openTrace } from "./trace-dialog.js";
 
-// How long one beat of the story stays on the screen at speed 1, in milliseconds. A grade has
-// no length in the data: it is shown for a shorter moment.
+// How long one beat of the story stays on the screen at speed 1, in milliseconds. A beat
+// with no length in the data (the page, the look into the memory, a grade, the saving) is
+// shown for a shorter moment.
 const BEAT_MS = 2600;
-const GRADE_MS = 2000;
+const MOMENT_MS = 1700;
 // A beat plays its steps in this share of its screen time. For the rest it shows how it
 // ended, so a refused answer is seen before the next call lights the box again.
 const WORK_SHARE = 0.75;
@@ -85,13 +100,16 @@ const USUAL_SPEED = 1;
 const LONGEST_TICK_MS = 100;
 // The opened box and the mini player are brought up to date this often while a page plays, in milliseconds.
 const LEVEL_EVERY_MS = 160;
-// The recording's clock before the visitor has pressed anything. The first run starts at 0.
+// The recording's clock before the visitor has pressed anything. The run starts at 0.
 const BEFORE = -1;
 // The project's overview, one folder up, and the three blocks that stand on it since task 012.
 const OVERVIEW = "../";
 const ON_OVERVIEW = ["score", "tried", "limits"];
-// The old page's four steps, and the box that took the place of each.
+// A change in the address: "?change=2" is the next change, "?change=no-memory" the quiet third.
+const CHANGE_IN_ADDRESS = { first: null, next: "2", alone: "no-memory" };
+// The old page's four steps, and the old chain's boxes: the change and the box that took the place of each.
 const STEP_BOXES = ["first", "grade", "tips", "again"];
+const OLD_BOXES = { first: ["first", "write"], again: ["next", "write"], regrade: ["next", "grade"] };
 
 const WORDS = {
   pages: (pages) => `${count(pages)} real docs pages. Press one to play its runs.`,
@@ -99,7 +117,11 @@ const WORDS = {
   marks: (each) => (each ? `Each page has ${count(each * WAYS.length)} graded runs on my edited copy: ${count(each)} without tips, ${count(each)} with tips.` : "Each page has graded runs on my edited copy, without tips and with tips."),
   noTips: "no tips",
   tips: "tips",
-  own: "Which run with tips plays",
+  changes: "Which change of this page plays",
+  change: { first: "The first change", next: "The next change", alone: "The same change, no memory" },
+  changeTip: { first: "The memory is empty", next: "The memory has tips", alone: "A recorded run of the same change with no tips" },
+  own: "Which recorded run plays",
+  ownShort: "Which run",
   repeat: (number) => `Repeat ${count(number)}`,
   line: "What is happening now",
   chain: "One page, box by box",
@@ -107,32 +129,41 @@ const WORDS = {
   box: "Level 2: inside one box",
   notReached: "Not reached yet. Press Play, and this box fills in.",
   noSteps: "The data keeps no step and no time for this box. Its evidence is below.",
-  whoFrom: "who did it is read from",
+  whoFrom: "read from",
   file: "the file",
   task: "the task",
   loading: "Loading the runs.",
   recording: "Recording",
   real: "real model",
-  about: "Which runs are these?",
+  realMany: "real models",
+  about: "Which runs?",
   what: "What spec-rl is",
   play: "Play this page",
+  playChange: "Play this change",
   again: "Play it again",
   status: { loading: "Loading", before: "Ready to play", playing: "Playing, not at real speed", paused: "Paused", ended: "Ended" },
   score: (pages) => `The score on all ${count(pages)} pages`,
+  nextChange: "Play the next change",
+  nextChangeSub: "the memory has tips",
   next: "Play the next page",
   first: "Back to the first page",
-  // Where the visitor is, in the small row under the picker.
+  // Where the visitor is, in the picker's first row.
   where: (place, all, played) => `Page ${count(place)} of ${count(all)}. ${count(played)} played so far.`,
   played: "played",
-  playedTip: "You have played this page to its end",
+  playedTip: "You have played both changes of this page",
+  // The memory panel under the chain.
+  memory: { name: "The memory", of: "the tips saved for this page", read: "Read the tips", what: "What this is", reads: "reads", saves: "saves" },
   // The two halves of the line beside the next-step button (next-step.js): what is happening
   // now, and what a press will do.
   step: {
     loading: "The runs are loading.",
-    ready: (name) => `${name} is selected and has not started.`,
+    ready: (name, change) => `${name} is selected and has not started: ${change.toLowerCase()}.`,
     starts: "The button plays its recorded runs, one after the other.",
     playing: "The recorded runs are playing, not at real speed. There is nothing to press until they end.",
     paused: "The replay is paused.",
+    filled: "The first change has ended, and the memory holds tips now.",
+    filledShown: "This is the first change, shown at its end: the memory holds tips now.",
+    nextChange: "The button plays the next change of this page, with the tips in memory.",
     ended: (place, all) => `Page ${count(place)} of ${count(all)} has ended.`,
     shown: (place, all) => `This is page ${count(place)} of ${count(all)}, shown at its end.`,
     runs: (name) => `The button plays the next page, ${name}.`,
@@ -177,6 +208,40 @@ function whenDrawn(dialog, then) {
   watcher.observe(dialog, { attributes: true, attributeFilter: ["data-drawn"] });
 }
 
+// The memory, as a small panel under the chain: one button that opens it, and two short
+// lines up to the boxes that use it. "Tips in memory?" reads it, "Tips saved" writes it.
+// It gives back { root, show(memory) }. `memory` is what memoryAt says (spec-rl-runs.js).
+function drawMemory(onPress) {
+  const words = el("span", { class: "memory-words" });
+  const mark = el("span", { class: "memory-mark", "aria-hidden": "true" });
+  const door = el("span", { class: "memory-door-words" });
+  const store = el(
+    "button",
+    { type: "button", class: "memory-store", "aria-haspopup": "dialog", "data-state": "none" },
+    icon("database"),
+    el("span", { class: "memory-name" }, el("strong", { text: WORDS.memory.name }), el("span", { class: "memory-of", text: WORDS.memory.of })),
+    el("span", { class: "memory-now" }, mark, words),
+    el("span", { class: "memory-door" }, door, icon("maximize-2")),
+  );
+  store.addEventListener("click", () => onPress(store));
+  const leg = (kind, text) => el("span", { class: `memory-leg memory-${kind}`, "aria-hidden": "true" }, el("span", { text }));
+  const root = el("div", { class: "memory", "data-used": "" }, leg("reads", WORDS.memory.reads), leg("saves", WORDS.memory.saves), store);
+  let shown = null;
+  return {
+    root,
+    show(memory) {
+      const key = `${memory.state}|${memory.words}|${memory.used}`;
+      if (key === shown) return;
+      shown = key;
+      store.dataset.state = memory.state;
+      root.dataset.used = memory.used ?? "";
+      mark.replaceChildren(icon(STATES[memory.state].mark));
+      words.textContent = memory.words;
+      door.textContent = memory.holds ? WORDS.memory.read : WORDS.memory.what;
+    },
+  };
+}
+
 async function draw() {
   const names = ["notes_pages", "project", "notes_results", "models", "fresh_runs"];
   const [pagesFile, project, results, models, fresh] = await Promise.all(names.map((name) => getJson(`spec-rl/${name}.json`)));
@@ -199,7 +264,7 @@ async function draw() {
       el("strong", { text: page.vendor }),
       el("span", { class: "page-pick-endpoint" }, el("span", { class: "page-pick-method", text: page.endpoint.method }), ` ${page.endpoint.name}`),
       marksOf(page),
-      // Shown once the page has been played to its end (`showWhere`).
+      // Shown once both changes of the page have been played to their end (`showWhere`).
       el("span", { class: "page-pick-played", "data-tip": WORDS.playedTip, hidden: true }, icon("eye"), el("span", { class: "sr-only", text: `, ${WORDS.played}` })),
     );
     button.addEventListener("click", () => choose(page.page, { autoplay: true, byPress: true }));
@@ -207,15 +272,25 @@ async function draw() {
   });
   // How many repeats each page has, where every page has as many.
   const repeatsEach = pages.every((one) => one.repeats.length === pages[0].repeats.length) ? pages[0].repeats.length : null;
-  const ownLabel = el("span", { class: "scenario-own-label", text: WORDS.own });
-  const own = el("div", { class: "scenario-own", role: "group", "aria-label": WORDS.own }, ownLabel);
+  // Which change plays: the first, the next, or (quieter) the same change with no memory.
+  const changePicks = CHANGES.map((one, index) => {
+    const number = one === "alone" ? null : el("span", { class: "change-pick-number", "aria-hidden": "true", text: count(index + 1) });
+    const pick = el("button", { type: "button", class: "quiet-button scenario-own-button change-pick", "aria-pressed": "false", "data-change": one, "data-tip": WORDS.changeTip[one] }, number, el("span", { text: WORDS.change[one] }));
+    pick.addEventListener("click", () => choose(page.page, { change: one, wanted: repeat, autoplay: true, byPress: true }));
+    return pick;
+  });
+  const changeGroup = el("div", { class: "change-picks", role: "group", "aria-label": WORDS.changes }, changePicks);
+  // Which of the page's recorded runs plays. The first change has one run, so it has no choice.
+  const repeatGroup = el("div", { class: "repeat-picks", role: "group", "aria-label": WORDS.own, hidden: true });
+  const own = el("div", { class: "scenario-own" }, changeGroup, repeatGroup);
   // Where the visitor is: "Page 3 of 18", and how many pages have been played so far.
   const where = el("span", { class: "pages-where" });
-  const played = new Set(); // the ids of the pages played to their end since the page opened
+  const played = new Set(); // the ids of the pages whose two changes were played to their end
+  const seen = new Set(); // "page id:change" of every change played to its end
   const pagesNav = el(
     "nav",
     { class: "pages", id: "pages", "aria-label": WORDS.pages(pages.length) },
-    el("p", { class: "pages-key" }, el("strong", { text: WORDS.pages(pages.length) }), el("span", { text: WORDS.marks(repeatsEach) }), stateMark("done", WORDS.passed), stateMark("failed", WORDS.notPassed)),
+    el("p", { class: "pages-key" }, el("strong", { text: WORDS.pages(pages.length) }), where, el("span", { class: "pages-key-marks" }, el("span", { text: WORDS.marks(repeatsEach) }), stateMark("done", WORDS.passed), stateMark("failed", WORDS.notPassed))),
     el("ol", {}, picks.map((button) => el("li", {}, button))),
     own,
   );
@@ -231,12 +306,14 @@ async function draw() {
   const next = makeNextStep({ speed: () => player.speed, onPause: () => toggle(), onAuto: () => showPlayer() });
   const nowRow = el("section", { class: "now", "aria-label": WORDS.line }, el("div", { class: "now-said" }, line, evidence), next.root);
 
-  // The chain and its time chart. Pressing a box, its row or one of its bars opens the box.
-  // A row's symbol is not fixed: it is set from the recording as the page plays (chart.setWho).
-  const chain = drawChain({ name: WORDS.chain, boxes: BOXES, onPress: (id, button) => pressBox(id, button) });
+  // The chain, the memory under it, and the time chart. Pressing a box, its row or one of its
+  // bars opens the box. A row's symbol is not fixed: it is set from the recording as the page
+  // plays (chart.setWho).
+  const memory = drawMemory((opener) => openMemory(opener, { page, play, memory: memoryAt(play, reached()), writer: play.writers.find((call) => call.saved)?.trace ?? null }));
+  const chain = drawChain({ name: WORDS.chain, boxes: BOXES, under: { from: "memory", to: "saved", element: memory.root }, onPress: (id, button) => pressBox(id, button) });
   const chart = drawTimeChart({ name: WORDS.chart, rows: BOXES.map(({ id, name }) => ({ id, name })), onPress: (id, button) => pressBox(id, button) });
   const recordingLabel = el("p", { class: "chain-recording" });
-  // One line under the chart, only where the two runs are not one sitting on one page.
+  // One line under the chart, only where this run and the draft run are not one sitting on one page.
   const apartNote = el("p", { class: "chart-note", hidden: true });
   const boxPanel = drawLevel2({ name: WORDS.box, onClose: () => pressBox(null) });
   const loop = el("section", { class: "loop", "aria-label": WORDS.chain }, el("div", { class: "loop-head" }, recordingLabel, legendButton()), chain.root, el("h2", { class: "sr-only", text: WORDS.chart }), chart.root, apartNote);
@@ -258,16 +335,17 @@ async function draw() {
     if (!reducedMotion.matches) line.animate([{ opacity: 0.15 }, { opacity: 1 }], { duration: 280, easing: "cubic-bezier(0.2, 0.7, 0.2, 1)" });
   }
 
-  // ---- What plays: the chosen page, its loaded runs, and where the replay is.
+  // ---- What plays: the chosen page, which of its changes, its loaded runs, and where the replay is.
 
   let page = pages[0];
   let repeat = 1;
+  let change = "first"; // first, next or alone (spec-rl-runs.js, CHANGES)
   let play = null; // the loaded runs (spec-rl-runs.js, loadPlay)
   let turn = 0; // counts the picks, so a slow load of an old one is dropped
   let phase = "loading"; // loading, before, playing or ended
   let beat = -1; // the beat that plays now
   let held = 0; // how long that beat has been on the screen, in milliseconds
-  let now = BEFORE; // the recording's clock, in seconds since the draft run started
+  let now = BEFORE; // the recording's clock, in seconds since the run on the chain started
   let running = false;
   let loopId = 0; // counts the clocks started, so an old one stops
   let pressedBox = null;
@@ -279,45 +357,52 @@ async function draw() {
     document.documentElement.dataset.phase = to;
     status.textContent = WORDS.status[word] ?? "";
   };
-  const addressOf = () => `?page=${page.page}${repeat === page.repeats[0].repeat ? "" : `&repeat=${repeat}`}`;
+  const addressOf = () => `?page=${page.page}${CHANGE_IN_ADDRESS[change] ? `&change=${CHANGE_IN_ADDRESS[change]}` : ""}${change === "first" || repeat === page.repeats[0].repeat ? "" : `&repeat=${repeat}`}`;
 
   // ---- The sentences of the line, one per beat, and the one at the end.
 
   // A duration is never said here: only the time chart's numbers claim one.
   const gradeSays = (run) => (run.grade.passed ? "it passed, every fact matches the answer key" : `it did not pass, ${countOf(run.grade.mistakes.length, "fact differs", "facts differ")} from the answer key`);
   const wrote = (run) => `${countOf(run.steps.filter((step) => step.who === "model").length, "model call")} and ${countOf(run.steps.filter((step) => step.who !== "model").length, "step")} by code`;
-  const tipsIn = (run) => Boolean(run.trace.run.notes);
   function lineOf(one) {
-    const { first, again, calls } = play;
-    const edited = again.trace.run.page.version !== first.trace.run.page.version;
-    if (one.kind === "first") return `${local.name} writes the API spec of ${pageName(page)}${tipsIn(first) ? "" : " alone, with no tips"}: ${wrote(first)}.`;
-    if (one.kind === "grade") return `Code grades the draft: ${gradeSays(first)}.`;
-    if (one.kind === "tips") return `${seconds(one.from - first.to)} later ${one.call.trace.run.model} is given the draft's mistakes and writes tips.`;
+    const { run, calls } = play;
+    if (one.kind === "docs") return change === "first" ? `The local model is given a docs page: ${pageName(page)}.` : `The page has changed: ${editWords(page.edit)}`;
+    if (one.kind === "memory") return change === "alone" ? "This run is given no tips: the same change, with no memory." : run.tips ? "Code looks for tips in memory for this page, and finds them." : "Code looks for tips in memory for this page. There are none.";
+    if (one.kind === "write") return `${local.name} writes the API spec${run.tips ? " with the tips in its prompt" : " alone"}: ${wrote(run)}.`;
+    if (one.kind === "grade") return `Code grades the spec: ${gradeSays(run)}.`;
+    if (one.kind === "tips") return `So a stronger model is called in. ${seconds(one.from - run.to)} later ${one.call.trace.run.model} is given the mistakes and writes tips.`;
     if (one.kind === "tips-more") {
       const refused = calls[calls.indexOf(one.call) - 1].trace.run.outcome;
       return `Code did not save that answer (${refused.end_reason ?? refused.status}), so ${one.call.trace.run.model} writes the tips again.`;
     }
-    if (one.kind === "again") return `${local.name} writes the spec again${tipsIn(again) ? ", with the tips in its prompt" : ""}${edited ? ", on my edited copy of the page" : ""}: ${wrote(again)}.`;
-    return `Code grades the second try: ${gradeSays(again)}.`;
+    return `Code saves the tips. The memory now holds ${countOf(tipsIn(page).tips, "tip")} for this page.`;
   }
-  // Where the two runs are not one sitting on one page, one line says so. Else there is none.
+  // Where this run and the draft run are not one sitting on one page, one line says so. The
+  // first change plays the draft run itself, so it has no such line.
   function apartLine() {
+    if (change === "first") return null;
     const { versions, gap } = apart(play);
-    const [early, late] = [play.first.id, play.again.id];
+    const [early, late] = [play.draft.id, play.run.id];
     const when = gap ? `${seconds(Math.abs(gap))} ${gap > 0 ? "after" : "before"}` : null;
-    if (versions && when) return `Run ${late} was made ${when} run ${early}, and it read version ${count(versions[1])} of the page, not version ${count(versions[0])}.`;
-    if (versions) return `Run ${late} read version ${count(versions[1])} of the page, and run ${early} read version ${count(versions[0])}.`;
-    if (when) return `Run ${late} was made ${when} run ${early}.`;
+    if (versions && when) return `Run ${late} was made ${when} run ${early}, the first change, and it read version ${count(versions[1])} of the page, not version ${count(versions[0])}.`;
+    if (versions) return `Run ${late} read version ${count(versions[1])} of the page, and run ${early}, the first change, read version ${count(versions[0])}.`;
+    if (when) return `Run ${late} was made ${when} run ${early}, the first change.`;
     return null;
   }
   // How the page did, over all its repeats: did tips pass more runs, as many, or fewer?
   function verdict() {
     const { runs, alone, tips } = passes(page);
     const counts = `${ofRuns(tips, runs)} runs passed with tips, ${ofRuns(alone, runs)} without`;
-    const thisRun = play.again.grade?.passed ? "This run passed" : "This run did not pass";
-    if (tips > alone) return { word: "better with tips", line: `${thisRun}. On this page ${counts}.` };
-    if (tips < alone) return { word: "worse with tips", line: `${thisRun}. This page got worse with tips: ${counts}.` };
-    return { word: "no better with tips", line: `${thisRun}. This page did not get better: ${counts}.` };
+    const word = tips > alone ? "better with tips" : tips < alone ? "worse with tips" : "no better with tips";
+    return { word, counts: `On this page ${counts}.` };
+  }
+  // The line at the end of a change: what the memory did, and how the page did.
+  function endLine() {
+    const passed = Boolean(play.run.grade?.passed);
+    if (change === "first") return play.calls.some((call) => call.saved) ? "The memory was empty, so the stronger model was called. Its tips are saved for the next change." : "The memory was empty, so the stronger model was called. Code saved none of its answers.";
+    if (change === "alone") return `With no tips this run ${passed ? "passed" : "did not pass"}. ${verdict().counts}`;
+    if (!play.run.tips) return `This run was given no tips, and it ${passed ? "passed" : "did not pass"}. ${verdict().counts}`;
+    return passed ? `The tips were already in memory, so the stronger model was not called. ${verdict().counts}` : `The tips were in memory, and this run still did not pass. ${verdict().counts}`;
   }
 
   // ---- Level 2: the opened box.
@@ -325,6 +410,7 @@ async function draw() {
   // The plain name of a rule set, from models.json ("the final real-page rules").
   const plainRules = (rules) => models.real_exam.map((row) => row.rules).find((one) => one.startsWith(`${rules}, `))?.split(", ").slice(1).join(", ");
   const usedAs = (trace) => trace.used_by?.find((use) => use.file === "notes_pages.json")?.as ?? "";
+  const runTitle = () => `${pageName(page)}: ${change === "first" ? "the first change, no tips" : `${change === "next" ? "with tips" : "without tips"}, repeat ${play.repeat.repeat}`}`;
 
   // Level 3: the trace viewer, as it is. A step's record opens on that step.
   const showTrace = (id, title, opener, place = null) => {
@@ -333,8 +419,12 @@ async function draw() {
   };
   const traceDoor = (id, label, title) => ({ label, onPress: (button) => showTrace(id, title, button) });
   const runsDoor = { label: "Every run of this page", onPress: (button) => openRuns(button, { page, play, note: pagesFile.note }) };
+  const memoryDoor = { label: "Open the memory", onPress: (button) => openMemory(button, { page, play, memory: memoryAt(play, reached()), writer: play.writers.find((call) => call.saved)?.trace ?? null }) };
+  // Did the draft run read the page before my edit? Its record names another copy of the page
+  // than the one this entry of notes_pages.json is about.
+  const beforeEdit = () => play.draft.run.page.id !== page.page;
 
-  // What a run box shows as evidence: one idea per row. What the run came to is shown once
+  // What the run's box shows as evidence: one idea per row. What the run came to is shown once
   // it has ended. Its length is not a row: the time chart's number is the only one.
   function runFacts(run) {
     const data = run.trace.run;
@@ -352,7 +442,7 @@ async function draw() {
       ...(over ? [fact("model calls", count(data.steps)), fact("tokens in", count(data.input_tokens)), fact("tokens out", count(data.output_tokens)), fact("it cost", dollars(data.cost_usd)), fact("it ended", data.outcome.end_kind), fact("why", data.outcome.end_reason)] : []),
     ];
   }
-  // What a grade box shows as evidence: the grade, and the first facts that differ.
+  // What the grade box shows as evidence: the grade, and the first facts that differ.
   const MOST_MISTAKES = 3;
   function gradeFacts(run) {
     const grade = run.grade;
@@ -368,18 +458,25 @@ async function draw() {
       more > 0 ? fact("more facts that differ", `${count(more)}, in the run's trace`) : null,
     ];
   }
-  // Who did a run's newest step, in words. `at` is the box as the chain shows it (chainAt).
+  // Who did the run's newest step, in words. `at` is the box as the chain shows it (chainAt).
   function runWho(run, at) {
     const step = run.steps.find((one) => one.source === at.whoFrom);
     if (!step) return null;
-    const seen = run.steps.filter((one) => one.from <= step.from);
-    const byModel = seen.filter((one) => one.who === "model").length;
+    const shown = run.steps.filter((one) => one.from <= step.from);
+    const byModel = shown.filter((one) => one.who === "model").length;
     if (step.who === "model") return `The local model, ${local.name}, did step ${count(step.seq)}. It runs on ${local.runs_on}.`;
-    return `Plain code did step ${count(step.seq)}. The local model did ${count(byModel)} of the ${countOf(seen.length, "step")} so far.`;
+    return `Plain code did step ${count(step.seq)}. The local model did ${count(byModel)} of the ${countOf(shown.length, "step")} so far.`;
+  }
+  // Is the time of this one run usual? The fresh runs ran every page once more, each way.
+  function usualTimes() {
+    const freshOf = (tipped) => fresh.summary.find((row) => row.model.startsWith(local.name) && Boolean(row.notes) === tipped);
+    const [alone, tipped] = [freshOf(false), freshOf(true)];
+    return alone && tipped && now >= play.run.to ? [fact(`all ${count(alone.runs)} pages once more, no tips`, seconds(alone.seconds)), fact(`all ${count(tipped.runs)} pages once more, with tips`, seconds(tipped.seconds)), fact("those were run in", fresh.task)] : [];
   }
 
   // What each box is, who does it, the tool behind it, its evidence, its task and its ways down.
-  // `at` is the box as the chain shows it now.
+  // `at` is the box as the chain shows it now. `unlit` is what an opened box says in a change
+  // that never lights it.
   const ABOUT = {
     docs: () => ({
       is: "One real docs page of a company's API. The model has to turn it into an API spec.",
@@ -388,91 +485,89 @@ async function draw() {
       facts: [
         code("the endpoint", `${page.endpoint.method} ${page.endpoint.path}`),
         fact("my edit", `To stand in for a docs page that changes, ${editWords(page.edit)}`),
-        code("the draft run read", play.first.trace.run.page.id),
-        fact("its version", count(play.first.trace.run.page.version)),
-        code("the run with tips read", play.again.trace.run.page.id),
-        fact("its version", count(play.again.trace.run.page.version)),
+        code("the first change read", play.draft.run.page.id),
+        fact("its version", count(play.draft.run.page.version)),
+        ...(change === "first" ? [] : [code(`run ${play.run.id} read`, play.run.trace.run.page.id), fact("its version", count(play.run.trace.run.page.version))]),
         code(WORDS.file, "data/spec-rl/notes_pages.json"),
       ],
       task: page.task,
       notes: ["No text of the vendor's page is on this site. In a [[trace]], the fetched page is one line with its length and the vendor's address."],
-      records: [{ label: "Show the page and my edit", onPress: (button) => openPage(button, { page, draft: play.first.trace, again: play.again.trace }) }, traceDoor(play.first.id, `Open run ${play.first.id}`, `${pageName(page)}: the draft`)],
+      records: [{ label: "Show the page and my edit", onPress: (button) => openPage(button, { page, draft: play.draft, run: change === "first" ? null : play.run.trace }) }, traceDoor(play.run.id, `Open run ${play.run.id}`, runTitle())],
     }),
-    first: (at) => ({
-      is: "The local model reads the docs page and writes its API spec, alone.",
-      whoWords: runWho(play.first, at),
+    memory: () => ({
+      is: "Before the model writes, code looks for tips saved for this page. What it finds goes into the model's prompt.",
+      whoWords: "Plain code. It builds the prompt the model is given.",
+      tool: "the prompt code of my first project: saved notes go into the prompt",
+      facts: [code("the run's id", play.run.id), fact("notes in its prompt", play.run.tips ?? "none"), fact("tips saved for this page", play.run.tips ? `${countOf(tipsIn(page).tips, "tip")} and ${countOf(tipsIn(page).findings, "finding")}` : change === "alone" ? "not given to this run" : "none yet")],
+      task: play.run.trace.run.task,
+      notes: ["The [[tips]] are the whole memory: a few lines of text, saved for this page. They go into the prompt at run time only and are never training data."],
+      records: [memoryDoor, traceDoor(play.run.id, "Open this run's trace, with its prompt", runTitle())],
+    }),
+    write: (at) => ({
+      is: play.run.tips ? "The local model reads the docs page and writes its API spec, with the saved tips in its prompt." : "The local model reads the docs page and writes its API spec, alone.",
+      whoWords: runWho(play.run, at),
       tool: "the agent of my first project, with spec-rl's rules around it",
-      facts: runFacts(play.first),
-      task: play.first.trace.run.task,
-      notes: ["A [[local-model|local model]] writes the [[spec|API spec]]. [[accepted|Accepted]] is how its run ends: code let the spec through. It is not the grade.", `This is the draft the tips were written about.${apart(play).versions ? " It ran before my last edit of the page." : ""}`],
-      records: [traceDoor(play.first.id, "Open this run's trace", `${pageName(page)}: the draft`), runsDoor],
+      facts: [...runFacts(play.run), ...(change === "first" ? [] : usualTimes())],
+      task: play.run.trace.run.task,
+      notes: [
+        "A [[local-model|local model]] writes the [[spec|API spec]]. [[accepted|Accepted]] is how its run ends: code let the spec through. It is not the grade.",
+        change === "first" ? `This is the draft the tips were written about.${beforeEdit() ? " It ran before my last edit of the page." : ""}` : `This is [[repeat]] ${count(play.repeat.repeat)} of ${count(page.repeats.length)} ${change === "next" ? "with tips" : "without tips"} on this page. Each repeat can be picked under the pages.`,
+      ],
+      records: [traceDoor(play.run.id, "Open this run's trace", runTitle()), runsDoor],
     }),
-    grade: () => ({
-      is: "Code compares the spec with the answer key, fact by fact. Every fact must match to pass.",
-      whoWords: "Plain code. No model grades a model here.",
-      tool: "spec-rl's grader: a comparison with an answer key",
-      facts: gradeFacts(play.first),
-      task: play.first.trace.run.task,
-      notes: ["[[passed|Passed]] is all or nothing. [[f1|F1]] is the softer score beside it."],
-      records: [{ label: "The draft's mistakes, field by field", onPress: (button) => openFields(button, { page, draft: play.first.trace }) }, traceDoor(play.first.id, "Open the graded run's trace", `${pageName(page)}: the draft`)],
-    }),
+    grade: () => {
+      const { runs, alone, tips } = passes(page);
+      const draftDoor = { label: "The draft's mistakes, field by field", onPress: (button) => openFields(button, { page, draft: play.draft }) };
+      const bothDoor = { label: "The draft's mistakes, before and after", onPress: (button) => openFields(button, { page, draft: play.draft, again: play.run.trace, repeat: play.repeat }) };
+      return {
+        is: "Code compares the spec with the answer key, fact by fact. Every fact must match to pass.",
+        whoWords: "Plain code. No model grades a model here.",
+        tool: "spec-rl's grader: a comparison with an answer key",
+        facts: [...gradeFacts(play.run), ...(change === "first" ? [] : [fact("this page, without tips", `${ofRuns(alone, runs)} runs passed`), fact("this page, with tips", `${ofRuns(tips, runs)} runs passed`)])],
+        task: change === "first" ? play.run.trace.run.task : play.repeat.task,
+        notes: ["[[passed|Passed]] is all or nothing. [[f1|F1]] is the softer score beside it.", change === "first" ? null : verdict().counts],
+        records: [change === "next" ? bothDoor : draftDoor, traceDoor(play.run.id, "Open the graded run's trace", runTitle()), change === "first" ? null : runsDoor].filter(Boolean),
+      };
+    },
     tips: (at) => {
       // The call the box shows now. Before the box is reached: the last one.
-      const call = play.calls.find((one) => one.steps.some((step) => step.source === at.whoFrom)) ?? play.calls.at(-1);
+      const call = play.calls.find((one) => one.steps.some((step) => step.source === at.whoFrom)) ?? play.writers.at(-1);
       const writer = call.trace;
-      const note = readNote(page.tips);
-      const firstTip = (note.find((part) => /^tips/i.test(part.head)) ?? note.at(-1))?.items[0] ?? "";
       const runsOn = project.models.find((model) => writer.run.model.startsWith(model.name))?.runs_on;
-      const over = now >= call.to;
+      const over = play.calls.includes(call) && now >= call.to;
       const cost = results.tips_cost;
       return {
-        is: "A hosted model is given what differs between the draft and the approved spec. It writes tips for the next try.",
+        is: "A stronger, hosted model is given what differs between the draft and the approved spec. It writes tips for the next change.",
         whoWords: `A hosted model, ${writer.run.model}.${runsOn ? ` It runs on ${runsOn}.` : ""}`,
         tool: "the notes writer: a model call, and code that can refuse the answer",
         facts: [
-          fact("written about", `run ${play.first.id}, the draft`),
+          fact("written about", `run ${play.draft.id}, the draft`),
           fact("fields of the draft that differ", count(page.draft_mistakes.length)),
           code("the model's id", writer.run.model_id),
-          ...(over && call.saved ? [fact("it wrote", note.map((part) => `${count(part.items.length)} ${part.head.toLowerCase()}`).join(" and ")), fact("the first tip", firstTip)] : []),
           ...(over && !call.saved ? [fact("code's answer", writer.run.outcome.status), fact("why", writer.run.outcome.end_reason)] : []),
           ...(over ? [fact("tokens in", count(writer.run.input_tokens)), fact("tokens out", count(writer.run.output_tokens)), fact("this call cost", dollars(writer.run.cost_usd))] : []),
           ...(over ? [fact("calls for all the pages", count(cost.calls)), fact("answers saved, of those", count(cost.saved)), fact("all those calls cost", dollars(cost.usd)), fact("measured in", cost.task)] : []),
         ],
         task: writer.run.task,
-        notes: ["The [[tips]] are a result. They went into the model's prompt at run time only and are never training data.", writer.run.rebuilt].filter(Boolean),
-        records: [{ label: "Read all the tips", onPress: (button) => openTips(button, { page, writer: play.calls.at(-1).trace }) }, ...play.calls.map((one) => traceDoor(one.id, `Open call ${one.id}: ${one.trace.run.outcome.status}`, `${pageName(page)}: the notes writer`))],
+        // What the export says about a call that was not traced belongs to a call that is on the chain.
+        notes: ["The [[tips]] are a result. They went into the model's prompt at run time only and are never training data.", play.calls.includes(call) ? writer.run.rebuilt : null].filter(Boolean),
+        records: play.calls.map((one) => traceDoor(one.id, `Open call ${one.id}: ${one.trace.run.outcome.status}`, `${pageName(page)}: the notes writer`)),
+        unlit: change === "alone" ? `The stronger model is not part of this run. Its calls were about the draft run, and they are in the first change.` : play.run.grade?.passed ? "The stronger model was not called in this change. The tips were already in memory, and the run passed." : `The stronger model was not called in this change: no call is recorded after run ${play.run.id}. Its calls are in the first change.`,
       };
     },
-    again: (at) => {
-      // Is the time of this one run usual? The fresh runs ran every page once more, each way.
-      const freshOf = (withTips) => fresh.summary.find((row) => row.model.startsWith(local.name) && Boolean(row.notes) === withTips);
-      const [alone, tipped] = [freshOf(false), freshOf(true)];
-      const usual = alone && tipped && now >= play.again.to ? [fact(`all ${count(alone.runs)} pages once more, no tips`, seconds(alone.seconds)), fact(`all ${count(tipped.runs)} pages once more, with tips`, seconds(tipped.seconds)), fact("those were run in", fresh.task)] : [];
+    saved: () => {
+      const saving = play.calls.find((one) => one.saved) ?? null;
+      const note = readNote(page.tips);
+      const firstTip = (note.find((part) => /^tips/i.test(part.head)) ?? note.at(-1))?.items[0] ?? "";
       return {
-        is: "The same local model writes the spec again. This time the tips are in its prompt.",
-        whoWords: runWho(play.again, at),
-        tool: "the agent of my first project, with spec-rl's rules around it",
-        facts: [...runFacts(play.again), ...usual],
-        task: play.again.trace.run.task,
-        notes: [`This is [[repeat]] ${count(play.repeat.repeat)} of ${count(page.repeats.length)} with tips on this page. Each repeat can be picked above the line.`],
-        records: [traceDoor(play.again.id, "Open this run's trace", `${pageName(page)}: with tips, repeat ${play.repeat.repeat}`), runsDoor],
-      };
-    },
-    regrade: () => {
-      const { runs, alone, tips } = passes(page);
-      return {
-        is: "Code grades the second try the same way: every fact must match the answer key.",
-        whoWords: "Plain code. No model grades a model here.",
-        tool: "spec-rl's grader: a comparison with an answer key",
-        facts: [...gradeFacts(play.again), fact("this page, without tips", `${ofRuns(alone, runs)} runs passed`), fact("this page, with tips", `${ofRuns(tips, runs)} runs passed`)],
-        task: play.repeat.task,
-        notes: [verdict().line],
-        records: [
-          traceDoor(play.again.id, "Open the graded run's trace", `${pageName(page)}: with tips, repeat ${play.repeat.repeat}`),
-          { label: "The draft's mistakes, before and after", onPress: (button) => openFields(button, { page, draft: play.first.trace, again: play.again.trace, repeat: play.repeat }) },
-          traceDoor(play.repeat.trace_without_notes, `Open run ${play.repeat.trace_without_notes}, without tips`, `${pageName(page)}: without tips, repeat ${play.repeat.repeat}`),
-          runsDoor,
-        ],
+        is: "Code checks the stronger model's answer and saves it as the tips for this page. That is the memory.",
+        whoWords: "Plain code. It can refuse an answer, and then nothing is saved.",
+        tool: "the notes writer's own check, and a saved text per page",
+        facts: saving ? [code("saved from", `call ${saving.id}`), fact("it holds", note.map((part) => `${count(part.items.length)} ${part.head.toLowerCase()}`).join(" and ")), fact("the first tip", firstTip), code(WORDS.file, "data/spec-rl/notes_pages.json")] : [],
+        task: page.task,
+        notes: ["The saved [[tips]] are given to the local model the next time this page changes. Nothing else is remembered, and no model is trained on them."],
+        records: saving ? [{ label: "Read all the tips", onPress: (button) => openTips(button, { page, writer: saving.trace }) }, memoryDoor, traceDoor(saving.id, `Open call ${saving.id}: ${saving.trace.run.outcome.status}`, `${pageName(page)}: the notes writer`)] : [],
+        unlit: change === "alone" ? "Nothing was saved from this run. The tips were saved in the first change." : "Nothing was saved in this change: the stronger model was not called. The tips in memory were saved in the first change.",
       };
     },
   };
@@ -485,10 +580,12 @@ async function draw() {
     const isReached = at.state !== "none";
     const about = ABOUT[id](at);
     const groups = stepsInside(play, id, reached(), now);
-    // The evidence ends the same way on every box: where the symbol was read, and the task.
+    // The evidence ends the same way on every box: where its light was read, and the task.
     const rows = [...about.facts, code(WORDS.whoFrom, at.whoFrom), fact(WORDS.task, about.task)].filter((row) => row && row.value);
+    // A box this change never lights says so, once the run has been graded.
+    const unlit = !isReached && at.words && about.unlit ? about.unlit : null;
     return {
-      key: `${page.page}:${play.repeat.repeat}:${id}`,
+      key: `${page.page}:${change}:${play.repeat.repeat}:${id}`,
       level: WORDS.box,
       name: box.name,
       icon: box.icon,
@@ -504,8 +601,8 @@ async function draw() {
       said: at.said,
       groups,
       facts: isReached ? rows : [],
-      notes: about.notes,
-      empty: !isReached ? WORDS.notReached : groups.length ? null : WORDS.noSteps,
+      notes: about.notes.filter(Boolean),
+      empty: unlit ?? (!isReached ? WORDS.notReached : groups.length ? null : WORDS.noSteps),
       records: isReached ? about.records : [],
       openStep: (open, button) => showTrace(open.trace, open.title, button, open.place),
     };
@@ -539,18 +636,19 @@ async function draw() {
   // ---- The replay.
 
   // How long a beat stays on the screen at speed 1, and how far the beat that plays now is.
-  const screenTime = (one) => (one.to > one.from ? BEAT_MS : GRADE_MS);
+  const screenTime = (one) => (one.to > one.from ? BEAT_MS : MOMENT_MS);
   const beatShare = () => (phase === "playing" && play.beats[beat] ? Math.min(held / screenTime(play.beats[beat]), 1) : 0);
 
-  // What the page shows at this moment: the chain, the time chart, the clock, the opened box.
+  // What the page shows at this moment: the chain, the memory, the time chart, the clock, the opened box.
   function show(atOnce = false) {
     const boxes = play ? chainAt(play, reached(), now) : {};
     chain.show(boxes);
+    if (play) memory.show(memoryAt(play, reached()));
     // A row of the chart carries the same symbol as its box: who did its newest step.
     chart.setWho(Object.fromEntries(Object.entries(boxes).map(([id, box]) => [id, box.who])));
     chart.show(now);
     const inside = (one) => now >= one.from && now < one.to;
-    const run = play && [play.first, play.again].find(inside);
+    const run = play && inside(play.run) ? play.run : null;
     const call = play && play.calls.find(inside);
     clock.textContent = phase !== "playing" ? "" : run ? `${seconds(now - run.from)} into run ${run.id}` : call ? `${seconds(now - call.from)} into call ${call.id}` : "";
     showLevel(atOnce);
@@ -560,30 +658,35 @@ async function draw() {
   function showPlayer() {
     if (!play) return;
     const one = phase === "playing" ? play.beats[beat] : null;
+    const ended = change === "first" ? `${pageName(page)}: the memory holds tips` : `${pageName(page)}: ${verdict().word}`;
     player.paint({
       // The one button says Pause while something moves by itself: the replay, or Auto next counting down.
       playing: (phase === "playing" && running) || (next.auto.counting && !next.auto.paused),
-      step: one ? BOXES.find((box) => box.id === one.box).name : phase === "ended" ? `${pageName(page)}: ${verdict().word}` : pageName(page),
+      step: one ? BOXES.find((box) => box.id === one.box).name : phase === "ended" ? ended : pageName(page),
       share: phase === "ended" ? 1 : one ? (beat + beatShare()) / play.beats.length : 0,
       time: clock.textContent,
     });
   }
 
-  // Under the line: the endpoint of the chosen page, and my one edit of it. At the end the
-  // edit gives way to how the page did, with its marks.
+  // Under the line: the endpoint of the chosen page, and which version of the page this run
+  // read. At the end of a change that was graded against the tips, the version gives way to
+  // how the page did, with its marks.
   function showEvidence() {
+    const version = play.run.trace.run.page.version;
     const endpoint = el("p", { class: "now-endpoint" }, el("strong", { text: page.endpoint.method }), ` ${page.endpoint.path}`);
-    const edit = el("p", { class: "now-edit", text: `My edit of this page: ${editWords(page.edit)}` });
-    const result = el("p", { class: "verdict" }, el("strong", { text: verdict().word }), marksOf(page));
-    evidence.replaceChildren(phase === "ended" ? result : edit, endpoint);
+    const read = el("p", { class: "now-edit", text: change === "first" ? `This run read version ${count(version)} of the page${beforeEdit() ? ", before my edit" : ""}.` : `This run read version ${count(version)} of the page: ${editWords(page.edit)}` });
+    // The way to the score on all the pages stands beside the page's own result.
+    const result = el("p", { class: "verdict" }, el("strong", { text: verdict().word }), marksOf(page), el("a", { class: "verdict-score", href: `${OVERVIEW}#score`, text: WORDS.score(pages.length) }));
+    evidence.replaceChildren(phase === "ended" && change !== "first" ? result : read, endpoint);
   }
 
   // ---- The next step (next-step.js): what the one button says at this moment, and the line beside it.
-  //   a page is selected, not started   "Play this page"
+  //   a page is selected, not started   "Play this page" ("Play this change" for another change than the first)
   //   it plays                          no button: "Playing", with Pause
-  //   it has ended                      "Play the next page", with that page's name in small words
+  //   the first change has ended        "Play the next change"
+  //   another change has ended          "Play the next page", with that page's name in small words
   //   the last page has ended           "Back to the first page". Auto next stops here
-  // `shownAtEnd` is true when the page was put on the screen at its end, with nothing played.
+  // `shownAtEnd` is true when the change was put on the screen at its end, with nothing played.
   let shownAtEnd = false;
   function showNext() {
     const words = WORDS.step;
@@ -592,31 +695,33 @@ async function draw() {
     const isLast = place === all;
     const isTurn = phase === "before";
     document.documentElement.dataset.turn = String(isTurn);
-    if (phase === "before") next.show({ label: WORDS.play, press: start, turn: true, what: words.ready(pageName(page)), does: words.starts });
+    if (phase === "before") next.show({ label: change === "first" ? WORDS.play : WORDS.playChange, press: start, turn: true, what: words.ready(pageName(page), WORDS.change[change]), does: words.starts });
     else if (phase === "playing") next.show({ label: null, playing: true, paused: !running, what: running ? words.playing : words.paused });
-    else if (phase === "ended") {
-      const score = { label: WORDS.score(all), href: `${OVERVIEW}#score` };
+    else if (phase === "ended" && change === "first") {
+      const onward = () => choose(page.page, { change: "next", wanted: repeat, autoplay: true, byPress: true });
+      next.show({ label: WORDS.nextChange, sub: WORDS.nextChangeSub, press: onward, what: shownAtEnd ? words.filledShown : words.filled, does: words.nextChange });
+    } else if (phase === "ended") {
       const onward = () => choose(after.page, { autoplay: true, byPress: true });
-      next.show({ label: isLast ? WORDS.first : WORDS.next, sub: pageName(after), press: onward, others: [score], what: shownAtEnd ? words.shown(place, all) : words.ended(place, all), does: isLast ? words.last : words.runs(pageName(after)), last: isLast });
+      next.show({ label: isLast ? WORDS.first : WORDS.next, sub: pageName(after), press: onward, what: shownAtEnd ? words.shown(place, all) : words.ended(place, all), does: isLast ? words.last : words.runs(pageName(after)), last: isLast });
     } else next.show({ label: null, what: words.loading });
     showPlayer();
     player.place();
   }
 
-  // Where the visitor is: the small row under the picker, and the word "played" on a page seen to its end.
+  // Where the visitor is: the small words over the picker, and the eye on a page seen to its end.
   function showWhere() {
     where.textContent = WORDS.where(pages.indexOf(page) + 1, pages.length, played.size);
     for (const pick of picks) pick.querySelector(".page-pick-played").hidden = !played.has(pick.dataset.page);
   }
 
-  // At rest: nothing has played. The next-step button plays the page.
+  // At rest: nothing has played. The next-step button plays the change.
   function rest() {
     running = false;
     beat = -1;
     now = BEFORE;
     setPhase("before");
     againButton.hidden = true;
-    say(`${pageName(page)}: ${countOf([play.first, play.again, ...play.calls].length, "recording")} of real models, ready to play.`);
+    say(`${pageName(page)}, ${WORDS.change[change].toLowerCase()}: ${countOf([play.run, ...play.calls].length, "recording")} of real models, ready to play.`);
     showEvidence();
     show(true);
     showNext();
@@ -665,25 +770,28 @@ async function draw() {
     requestAnimationFrame(step);
   }
 
-  // The end: every box shows how it ended, the line says how the page did, and the next-step
-  // button leads on to the next page. `unplayed` is true when the page is only shown at its
-  // end (an address that opens a box, or reduced motion when the page opens).
+  // The end: every box shows how it ended, the line says what the memory did, and the
+  // next-step button leads on: to the next change, then to the next page. `unplayed` is true
+  // when the change is only shown at its end (an address that opens a box, or reduced motion
+  // when the page opens).
   function finish({ unplayed = false } = {}) {
     running = false;
     now = play.end;
     shownAtEnd = unplayed;
     setPhase("ended");
     againButton.hidden = false;
-    say(verdict().line);
-    if (!unplayed) played.add(page.page);
+    say(endLine());
+    if (!unplayed) seen.add(`${page.page}:${change}`);
+    // A page counts as played once both of its changes have been played to their end.
+    if (seen.has(`${page.page}:first`) && seen.has(`${page.page}:next`)) played.add(page.page);
     showWhere();
     showEvidence();
     show(true);
     showNext();
   }
 
-  // The Play or Pause button, beside the line or in the mini player. Before a page has
-  // played, and after it has ended, it plays the page from its start.
+  // The Play or Pause button, beside the line or in the mini player. Before a change has
+  // played, and after it has ended, it plays the change from its start.
   function toggle() {
     if (!play) return;
     // While Auto next counts down to its press, the button pauses that countdown.
@@ -696,47 +804,48 @@ async function draw() {
   }
   againButton.addEventListener("click", start);
 
-  // ---- Picking a page.
+  // ---- Picking a page, a change and a run.
 
   // Which runs these are, said plainly over the chain: their ids, their models, with or without tips.
   function showRecordingLabel() {
-    const { first, again, calls } = play;
-    const model = (name, id) => el("span", { class: "chain-model", "data-scripted": "false" }, el("span", { class: "chain-model-kind", text: WORDS.real }), " ", el("code", { text: name }), ` ${id}`);
+    const { run, calls } = play;
+    // The models are real ones, and the label says so once, before their names.
+    const model = (name, id) => el("span", { class: "chain-model", "data-scripted": "false" }, el("code", { text: name }), ` ${id}`);
     const about = el("button", { type: "button", class: "chain-about", "aria-haspopup": "dialog" }, icon("info"), el("span", { text: WORDS.about }));
     about.addEventListener("click", () => openRuns(about, { page, play, note: pagesFile.note }));
-    recordingLabel.replaceChildren(
-      el("span", { class: "chain-recording-word" }, icon("circle-play"), WORDS.recording),
-      model(local.name, `run ${first.id}, no tips`),
-      ...calls.map((call) => model(call.trace.run.model, `call ${call.id}`)),
-      model(local.name, `run ${again.id}, with tips, repeat ${count(play.repeat.repeat)} of ${count(page.repeats.length)}`),
-      about,
-    );
+    const which = change === "first" ? "no tips" : `${run.tips ? "with tips" : "no tips"}, repeat ${count(play.repeat.repeat)} of ${count(page.repeats.length)}`;
+    recordingLabel.replaceChildren(el("span", { class: "chain-recording-word" }, icon("circle-play"), WORDS.recording), el("span", { class: "chain-model-kind", text: calls.length ? WORDS.realMany : WORDS.real }), model(local.name, `run ${run.id}, ${which}`), ...calls.map((call) => model(call.trace.run.model, `call ${call.id}`)), about);
   }
 
-  // The small control under the picker: which of the page's runs with tips plays.
-  function showRepeats() {
+  // The small row under the picker: which change plays, and which of the page's recorded runs.
+  function showOwn() {
+    changePicks.forEach((pick) => pick.setAttribute("aria-pressed", String(pick.dataset.change === change)));
+    const field = change === "alone" ? "passed_without_notes" : "passed_with_tips";
     const buttons = page.repeats.map((one) => {
-      const pick = el("button", { type: "button", class: "quiet-button scenario-own-button repeat-pick", "aria-pressed": String(one.repeat === repeat) }, el("span", { text: WORDS.repeat(one.repeat) }), passMark(one.passed_with_tips), el("span", { class: "repeat-pick-word", text: one.passed_with_tips ? WORDS.passed : WORDS.notPassed }));
-      pick.addEventListener("click", () => choose(page.page, { wanted: one.repeat, autoplay: true, byPress: true }));
+      const pick = el("button", { type: "button", class: "quiet-button scenario-own-button repeat-pick", "aria-pressed": String(one.repeat === repeat) }, el("span", { text: WORDS.repeat(one.repeat) }), passMark(one[field]), el("span", { class: "repeat-pick-word", text: one[field] ? WORDS.passed : WORDS.notPassed }));
+      pick.addEventListener("click", () => choose(page.page, { change, wanted: one.repeat, autoplay: true, byPress: true }));
       return pick;
     });
-    own.replaceChildren(where, ownLabel, ...buttons);
+    repeatGroup.replaceChildren(el("span", { class: "scenario-own-label", "aria-hidden": "true", text: WORDS.ownShort }), ...buttons);
+    repeatGroup.hidden = change === "first";
   }
 
-  // Choose a page, load its runs, and then: play it, show it as it ended, or leave it at rest.
-  async function choose(id, { wanted = null, autoplay = false, ended = false, byPress = false } = {}) {
+  // Choose a page, a change and a run, load the runs, and then: play, show at the end, or leave at rest.
+  async function choose(id, { change: wantedChange = "first", wanted = null, autoplay = false, ended = false, byPress = false } = {}) {
     const mine = ++turn;
     running = false;
     page = pages.find((one) => one.page === id) ?? pages[0];
+    change = CHANGES.includes(wantedChange) ? wantedChange : "first";
     repeat = page.repeats.some((one) => one.repeat === Number(wanted)) ? Number(wanted) : page.repeats[0].repeat;
     play = null;
     beat = -1;
     now = BEFORE;
     picks.forEach((pick) => pick.setAttribute("aria-pressed", String(pick.dataset.page === page.page)));
-    showRepeats();
+    showOwn();
     showWhere();
     shownAtEnd = false;
     document.title = `spec-rl: ${pageName(page)}`;
+    document.documentElement.dataset.change = change;
     if (byPress) history.replaceState(null, "", addressOf());
     setPhase("loading");
     say(WORDS.loading);
@@ -747,18 +856,18 @@ async function draw() {
     chart.set([]);
     player.reset();
     show();
-    // A press brings the line to the top of the window, so the chain under it is in view.
-    if (byPress && loop.getBoundingClientRect().bottom > innerHeight) nowRow.scrollIntoView({ block: "start", behavior: reducedMotion.matches ? "auto" : "smooth" });
+    // A press brings the line to the top of the window where the chain is not all in view.
+    if (byPress && chain.root.getBoundingClientRect().bottom > innerHeight) nowRow.scrollIntoView({ block: "start", behavior: reducedMotion.matches ? "auto" : "smooth" });
 
     main.setAttribute("aria-busy", "true");
     try {
-      const loaded = await loadPlay(page, repeat);
+      const loaded = await loadPlay(page, repeat, change);
       if (mine !== turn) return;
       play = loaded;
     } finally {
       if (mine === turn) main.removeAttribute("aria-busy");
     }
-    // One bar per recorded step. A box the records hold no time for says so on its row.
+    // One bar per recorded step. A box with no bar says why on its row.
     chart.set(barsOf(play), { silent: silentRows(play) });
     const apartWords = apartLine();
     apartNote.hidden = !apartWords;
@@ -774,26 +883,33 @@ async function draw() {
 
   // What the part of the address after "#" asks for: the picker, an old step, or one of the
   // three blocks that are on the overview since task 012 (#score, #tried, #limits).
-  function route() {
+  async function route() {
     const hash = location.hash.slice(1);
-    const step = Number(/^step-(\d+)$/.exec(hash)?.[1]);
+    const old = STEP_BOXES[Number(/^step-(\d+)$/.exec(hash)?.[1]) - 1];
     if (ON_OVERVIEW.includes(hash)) location.replace(`${OVERVIEW}#${hash}`);
     else if (hash === "pages") pagesNav.scrollIntoView({ block: "start" });
-    else if (STEP_BOXES[step - 1] && play) {
-      if (phase === "before") finish({ unplayed: true });
-      if (pressedBox !== STEP_BOXES[step - 1]) pressBox(STEP_BOXES[step - 1]);
+    else if (old && play) {
+      const [oldChange, box] = OLD_BOXES[old] ?? ["first", old];
+      if (oldChange !== change) await choose(page.page, { change: oldChange, wanted: repeat, ended: true });
+      else if (phase === "before") finish({ unplayed: true });
+      if (pressedBox !== box) pressBox(box);
     }
   }
 
   const asked = new URLSearchParams(location.search);
-  const oldStep = STEP_BOXES[Number(/^#step-(\d+)$/.exec(location.hash)?.[1]) - 1] ?? null;
-  const askedBox = BOXES.some((box) => box.id === asked.get("box")) ? asked.get("box") : oldStep;
-  // With no page in the address the first page starts at once. With reduced motion it does
-  // not start by itself: it is shown at its end. A page the address names waits for its press.
+  // The change the address names: "2" or "next", "no-memory" or "alone". Anything else is the first.
+  const namedChange = { 2: "next", next: "next", "no-memory": "alone", alone: "alone" }[asked.get("change")] ?? "first";
+  // The box the address names. An old box of the old chain brings its change with it.
+  const oldBox = OLD_BOXES[asked.get("box")] ?? null;
+  const askedBox = oldBox ? oldBox[1] : BOXES.some((box) => box.id === asked.get("box")) ? asked.get("box") : null;
+  const hasOldStep = /^#step-\d+$/.test(location.hash);
+  // With no page in the address the first change of the first page starts at once. With
+  // reduced motion it does not start by itself: it is shown at its end. A page the address
+  // names waits for its press.
   const named = asked.has("page");
-  await choose(asked.get("page") ?? pages[0].page, { wanted: asked.get("repeat"), ended: Boolean(askedBox) || (!named && reducedMotion.matches), autoplay: !named && !askedBox });
+  await choose(asked.get("page") ?? pages[0].page, { change: oldBox ? oldBox[0] : namedChange, wanted: asked.get("repeat"), ended: Boolean(askedBox) || hasOldStep || (!named && reducedMotion.matches), autoplay: !named && !askedBox && !hasOldStep });
   if (askedBox) pressBox(askedBox);
-  route();
+  await route();
   window.addEventListener("hashchange", route);
 }
 

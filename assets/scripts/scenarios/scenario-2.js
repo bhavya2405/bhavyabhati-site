@@ -52,7 +52,9 @@ import { answers, asks, changeTable, changes, code, facts, notices, parts, publi
 
 const WORDS = {
   before: "[[rules|Rules in code]] let a safe change publish, but one that [[breaking-change|breaks other programs]] waits for a person.",
-  action: "Play the rename",
+  // The button names what the press does to the system, as the recording's own first action
+  // says it: "Rename the email field to email_address on the docs page." (task 014c).
+  action: "Rename a field",
   // The recording's honest line, behind "Show what was recorded". It is true for every recording of the stop.
   note: (count, models) =>
     `${count} recordings on my test site, with the model ${models}: the rename answered with Approve, the same rename answered with Reject, and a second change. Before each, a reset puts the first spec back by publishing it as a new version, so the version numbers go up from one recording to the next.`,

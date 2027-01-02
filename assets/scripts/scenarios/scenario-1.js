@@ -49,7 +49,9 @@ const WORDS = {
   // be pressed: its line says how code sees a change. Which field is added is in step 1.
   before: () => "Every minute here, the [[repair-routine|repair routine]] checks whether the docs page [[fingerprint|changed]].",
   start: "Start the schedule",
-  action: "Play the change",
+  // The button names what the press does to the system, as the recording's own action says
+  // it: "Add an optional field, website, to the docs page." (task 014c).
+  action: "Add a field",
   // After step 0: what the first check found, from the loop's own record. And what the next press plays.
   firstCheck: (fact) => `The first check found the page unchanged. It called no AI and cost ${fact.checkCost}.`,
   nextPress: "Plays the next recorded action: I add one optional field to the docs page.",
