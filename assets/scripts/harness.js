@@ -134,6 +134,7 @@ const WORDS = {
       what: "You are watching the base run: one run of the agent, nothing going wrong.",
       rests: "The base run has ended: one run of the agent, nothing went wrong.",
       shown: "This is the base run at its end: one run of the agent, nothing went wrong.",
+      ready: "The base run is ready and has not started: one run of the agent, nothing going wrong.",
       does: (next) => `The button runs scenario ${next.number}, "${next.claim}".`,
     },
     ready: (one) => `Scenario ${one.number}, "${one.claim}", is selected and has not started.`,
@@ -232,7 +233,17 @@ const VIEWS_OF = {
 // The ten parts the scenarios' scripts know by name (part-words.js), and the card each one is now.
 const CARD_OF = { docs: "fake-docs-site", api: "fake-api", agent: "agent", spec: "versions-rollback", routine: "heal-loop", stronger: "escalation", records: "run-log", notes: "notes-tips", alerts: "alert-catcher", reviewer: "heal-review" };
 
+// A visitor whose device asks for less motion ("reduce motion"). The rule for them (changed
+// after task 014d, because a device can report this without its owner having chosen it, and
+// the demo then did not move at all):
+//   - nothing starts by itself: the page opens on the base run, ready, with Play
+//   - a press plays the recording in time, step by step, as for everyone else. They asked for it
+//   - decorative motion stays off (no moving arrows, no glow, no sliding): the stylesheets do that
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+// The checks of this repo ask for the end of each step at once, so that a check does not
+// have to wait through a recording (scripts/site_checks.py sets this before the page loads).
+// No visitor gets this.
+const instant = Boolean(globalThis.__showAtOnce);
 // A phone held upright: the same condition as the stylesheets' `@media (max-width: 46rem)`.
 const phone = matchMedia("(max-width: 46rem)");
 const main = document.querySelector("main.harness");
@@ -359,9 +370,11 @@ const NOTHING = new Proxy(function () {}, { get: (target, key) => (key === Symbo
 //   byPress   the visitor asked for it: the address follows, and the keyboard goes to the line
 //   run       press its first action at once. The base run always starts by itself. A scenario
 //             does when the visitor pressed "Run the next scenario" (or Auto next did)
-//   atEnd     show the base run at its end, with nothing playing: for a visitor with reduced
-//             motion, and for an address that opens a box or a part of it
-async function start(one, { byPress = false, run = false, atEnd = false } = {}) {
+//   atEnd     show the base run at its end, with nothing playing: for an address that opens
+//             a box or a part of it
+//   wait      do not start the base run by itself: it is ready, and waits for its Play. For
+//             a visitor with reduced motion
+async function start(one, { byPress = false, run = false, atEnd = false, wait = false } = {}) {
   const mine = ++turn;
   current?.end();
   current = null;
@@ -399,7 +412,7 @@ async function start(one, { byPress = false, run = false, atEnd = false } = {}) 
     }
     const { default: play } = await import(`./scenarios/${one.file}.js`);
     if (mine !== turn) return;
-    current = makeStage(system, one, { run: run || one === BASE, atEnd: atEnd && one === BASE });
+    current = makeStage(system, one, { run: run || (one === BASE && !wait), atEnd: atEnd && one === BASE });
     const firstScreen = new Promise((resolve) => (current.onFirstScreen = resolve));
     const whole = play(current.stage);
     const own_ = current;
@@ -893,7 +906,8 @@ function makeStage(system, one, { run = false, atEnd = false } = {}) {
       const [first] = answersOf(pending.buttons);
       const others = pending.buttons.filter((button) => button !== first).map((button) => ({ ...quieter(button, pending.press), answer: answersOf(pending.buttons).includes(button) }));
       const does = phase === "before" ? words.starts(first.label) : (pending.note ?? words.answers(first.label));
-      next.show({ label: first.label, press: () => pending.press(first.key), others, turn: true, what: phase === "before" ? words.ready(one) : words.waits, does });
+      // With reduced motion nothing has started by itself: one quiet line says why (`still`).
+      next.show({ label: first.label, press: () => pending.press(first.key), others, turn: true, what: phase === "before" ? (one === BASE ? words.base.ready : words.ready(one)) : words.waits, does, still: phase === "before" && reducedMotion.matches });
     } else next.show({ label: null, what: words.loading });
     player.paint({ playing: isGoing() });
     player.place();
@@ -1088,9 +1102,9 @@ function makeStage(system, one, { run = false, atEnd = false } = {}) {
         if (from === null) jumpTo(step.from);
         session.onFirstScreen?.();
         session.onFirstScreen = null;
-        if (reducedMotion.matches || atOnce) {
-          // With reduced motion nothing plays. The page goes straight to where this step stops.
-          // (`atOnce` asks for the same: the base run shown at its end.)
+        if (instant || atOnce) {
+          // Nothing plays: the page goes straight to where this step stops. That is for the
+          // base run shown at its end (`atOnce`), and for the checks (`instant`).
           while (nextMoment < recording.moments.length && recording.moments[nextMoment].t < endOf(step)) {
             const moment = recording.moments[nextMoment++];
             now = moment.t;
@@ -1207,7 +1221,7 @@ if (asked.has("stop")) {
   const search = [first.number ? `scenario=${first.number}` : "", rest].filter(Boolean).join("&");
   history.replaceState(null, "", `${location.pathname}${search ? `?${search}` : ""}${location.hash}`);
 }
-start(first, { atEnd: reducedMotion.matches || asked.has("box") || asked.has("part") })
+start(first, { atEnd: instant || asked.has("box") || asked.has("part"), wait: reducedMotion.matches })
   .then(() => {
     if (asked.get("box") && BOXES.some((box) => box.id === asked.get("box"))) current?.pressBox(asked.get("box"));
     // A part of the whole system, by its id in the data (?part=langsmith): its pop-up opens.

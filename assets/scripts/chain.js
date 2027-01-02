@@ -321,7 +321,7 @@ export function drawChain({ name, boxes, branch = [], returns = null, under = nu
     if (!box || box.shown === key) return;
     box.shown = key;
     // For the line under a narrow chain: what this box says now, and that it changed last.
-    box.last = { state, words: words && words !== STATES[state].words ? words : reached ? STATES[state].words : (words ?? ""), who: (reached || shape === "input") && who ? who : null, count, lit: reached || Boolean(shape) };
+    box.last = { state, words: words && words !== STATES[state].words ? words : reached ? STATES[state].words : (words ?? ""), who: (reached || shape === "input") && who ? who : null, count, lit: reached };
     if (box.last.lit) newest = id;
     box.button.dataset.state = state;
     box.button.dataset.look = shape ?? "";

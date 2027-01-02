@@ -14,6 +14,8 @@
 //   Auto next       a switch. While it is on, the page presses the next step itself after a
 //                   few seconds, again and again, until the last step. Any press by the
 //                   visitor on the page turns it off. Pause pauses it
+//   the quiet line  for a visitor whose device asks for less motion: nothing starts by itself
+//                   there, and one small line under the spot says so and says what to press
 // While a recording plays and there is nothing to press, the spot shows no dead button. It
 // shows that the recording is playing, with Pause.
 //
@@ -43,6 +45,8 @@
 //   what     the line's first half: what is happening now
 //   does     the line's second half: what the press will do
 //   last     true at the end of the path. Auto next stops here
+//   still    true while nothing has started because the device asks for less motion: the
+//            quiet line shows
 //
 // Front-end ideas used here, in plain words:
 // - `role="switch"` with `aria-checked` tells a screen reader that a button is an on/off switch.
@@ -72,6 +76,8 @@ const WORDS = {
   play: "Play",
   spot: "The next step",
   others: "Other choices",
+  // For a visitor whose device asks for less motion, while the recording waits for its first press.
+  still: "Your device asks for less motion, so nothing starts by itself. Press Play.",
   autoWill: (label) => `Auto next presses "${label}" in a few seconds.`,
   autoWaits: (label) => `Auto next is paused. It would press "${label}".`,
   autoDid: (label) => `Auto next pressed "${label}".`,
@@ -108,12 +114,13 @@ export function makeNextStep({ speed = () => 1, onPause = () => {}, onAuto = () 
   const others = el("div", { class: "next-others", role: "group", "aria-label": WORDS.others });
   const line = el("p", { class: "next-line", "aria-live": "polite" });
 
-  // The switch. With reduced motion it is not offered: nothing plays by itself then.
+  // The switch. It is offered with reduced motion too: the visitor turns it on themselves.
   const autoSwitch = el("button", { type: "button", class: "next-auto", role: "switch", "aria-checked": "false", title: WORDS.autoTitle }, el("span", { class: "next-auto-knob", "aria-hidden": "true" }), el("span", { text: WORDS.auto }));
-  autoSwitch.hidden = reducedMotion.matches;
+  // The quiet line for a visitor whose device asks for less motion.
+  const still = el("p", { class: "next-still", hidden: true, text: WORDS.still });
 
   const row = el("div", { class: "next-row" }, band.turn, band.button, playing, autoSwitch);
-  const root = el("div", { class: "next", role: "group", "aria-label": WORDS.spot }, row, others, line);
+  const root = el("div", { class: "next", role: "group", "aria-label": WORDS.spot }, row, others, line, still);
   const mini = el("span", { class: "next-mini" }, small.turn, small.button);
 
   // Is Auto next counting down to a press right now?
@@ -257,6 +264,7 @@ export function makeNextStep({ speed = () => 1, onPause = () => {}, onAuto = () 
       pause.replaceChildren(icon(shown.paused ? "play" : "pause"), el("span", { text: shown.paused ? WORDS.play : WORDS.pause }));
       if (fresh || shown.others.length !== before.others.length || shown.others.some((one, index) => one.label !== before.others[index]?.label)) others.replaceChildren(...shown.others.map(quiet));
       others.hidden = !shown.others.length;
+      still.hidden = !shown.still;
 
       // The keyboard stays in the spot: from the button to Pause while it plays, and back.
       const target = shown.label ? band.button : playing.hidden ? null : pause;

@@ -40,7 +40,8 @@
 //
 // What plays when (task 014b, the same rules as "Watch it run"):
 //   - A visitor who arrives with no page in the address sees the first change of the first
-//     page start at once. With reduced motion it does not start by itself: it is shown at its end.
+//     page start at once. With reduced motion it does not start by itself: it is ready, with
+//     Play, and a press plays it in time as for everyone else.
 //   - An address that names a page opens it selected and waiting. It does not start by itself.
 //   - A visitor who only ever presses the next-step button plays both changes of every page,
 //     in order. Auto next does the same by itself, and stops at the end of the last page.
@@ -182,7 +183,12 @@ const WORDS = {
 // The two ways a page was run, as its repeats name them: without tips, and with tips.
 const WAYS = ["passed_without_notes", "passed_with_tips"];
 
+// A visitor whose device asks for less motion: nothing starts by itself, and a press plays the
+// runs in time, as for everyone else (harness.js has the rule in full).
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+// The checks of this repo ask for the end of a change at once (scripts/site_checks.py sets this
+// before the page loads), so that a check does not wait through a recording. No visitor gets this.
+const instant = Boolean(globalThis.__showAtOnce);
 const main = document.querySelector("main.spec-rl");
 const ofRuns = (passed, runs) => `${count(passed)} of ${count(runs)}`;
 
@@ -719,7 +725,8 @@ async function draw() {
     const isLast = place === all;
     const isTurn = phase === "before";
     document.documentElement.dataset.turn = String(isTurn);
-    if (phase === "before") next.show({ label: change === "first" ? WORDS.play : WORDS.playChange, press: start, turn: true, what: words.ready(pageName(page), WORDS.change[change]), does: words.starts });
+    // With reduced motion nothing has started by itself: one quiet line says why (`still`).
+    if (phase === "before") next.show({ label: change === "first" ? WORDS.play : WORDS.playChange, press: start, turn: true, what: words.ready(pageName(page), WORDS.change[change]), does: words.starts, still: reducedMotion.matches });
     else if (phase === "playing") next.show({ label: null, playing: true, paused: !running, what: running ? words.playing : words.paused });
     else if (phase === "ended" && change === "first") {
       const onward = () => choose(page.page, { change: "next", wanted: repeat, autoplay: true, byPress: true });
@@ -753,7 +760,7 @@ async function draw() {
 
   function start() {
     if (!play) return;
-    if (reducedMotion.matches || !play.beats.length) return finish(); // with reduced motion nothing plays: the end shows at once
+    if (instant || !play.beats.length) return finish(); // only a check asks for the end at once
     beat = 0;
     held = 0;
     now = play.beats[0].from;
@@ -933,10 +940,10 @@ async function draw() {
   const askedBox = oldBox ? oldBox[1] : BOXES.some((box) => box.id === asked.get("box")) ? asked.get("box") : null;
   const hasOldStep = /^#step-\d+$/.test(location.hash);
   // With no page in the address the first change of the first page starts at once. With
-  // reduced motion it does not start by itself: it is shown at its end. A page the address
-  // names waits for its press.
+  // reduced motion it does not start by itself: it is ready, and waits for its Play. A page
+  // the address names waits for its press too.
   const named = asked.has("page");
-  await choose(asked.get("page") ?? pages[0].page, { change: oldBox ? oldBox[0] : namedChange, wanted: asked.get("repeat"), ended: Boolean(askedBox) || hasOldStep || (!named && reducedMotion.matches), autoplay: !named && !askedBox && !hasOldStep });
+  await choose(asked.get("page") ?? pages[0].page, { change: oldBox ? oldBox[0] : namedChange, wanted: asked.get("repeat"), ended: Boolean(askedBox) || hasOldStep || (!named && instant), autoplay: !named && !askedBox && !hasOldStep && !reducedMotion.matches });
   if (askedBox) pressBox(askedBox);
   await route();
   window.addEventListener("hashchange", route);

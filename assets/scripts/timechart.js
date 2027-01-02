@@ -64,6 +64,9 @@ import { icon } from "./icons.js";
 import { shortOf, whoMark } from "./chain.js";
 import { mergedLength } from "./loop-chain.js";
 
+// A visitor whose device asks for less motion: bars do not grow, they change one after another (see `paint`).
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
 // A stretch with no work in it longer than this many seconds is shortened.
 const LONG_GAP = 3;
 // How much of the chart's width one shortened stretch takes.
@@ -391,9 +394,13 @@ export function drawTimeChart({ name, rows, onPress = null, note = HOW_TO_READ }
   };
 
   // Draw every bar and every time up to this moment of the recording.
+  // With reduced motion nothing grows or slides: a bar stands there whole, with its time, as
+  // soon as its step has started, and changes its state when the step ends. So the bars
+  // change one after another. The line that shows where the recording is now is not drawn.
   const paint = (now) => {
     const width = rows.length ? made[rows[0].id].track.clientWidth : 0;
-    cursor.hidden = !(now > scale.start && now < scale.end);
+    const whole = reducedMotion.matches;
+    cursor.hidden = whole || !(now > scale.start && now < scale.end);
     cursor.style.setProperty("--x", scale.place(now).toFixed(5));
     [...lines.children].forEach((line, index) => (line.hidden = now < marks[index].t));
     for (const row of Object.values(made)) {
@@ -401,7 +408,7 @@ export function drawTimeChart({ name, rows, onPress = null, note = HOW_TO_READ }
       for (const bar of row.bars) {
         const started = now >= bar.from;
         const over = now >= bar.to;
-        const played = !started ? 0 : bar.moment || over ? 1 : (now - bar.from) / (bar.to - bar.from);
+        const played = !started ? 0 : bar.moment || over || whole ? 1 : (now - bar.from) / (bar.to - bar.from);
         // A wait that nobody answered in the recording is still a wait at its end.
         const state = !started ? "none" : over && !bar.open ? bar.state : bar.state === "waiting" ? "waiting" : "working";
         const key = `${state}|${played.toFixed(3)}`;
@@ -411,14 +418,17 @@ export function drawTimeChart({ name, rows, onPress = null, note = HOW_TO_READ }
           bar.element.dataset.state = state;
           bar.element.style.setProperty("--played", played.toFixed(3));
         }
-        if (started && !bar.moment) stretches.push([bar.from, Math.min(now, bar.to)]);
+        if (started && !bar.moment) stretches.push([bar.from, whole ? bar.to : Math.min(now, bar.to)]);
       }
       // Each time: what it says so far, and where its bar ends right now.
       for (const label of row.labels) {
-        const shown = label.bars.filter((bar) => now >= bar.from).length;
-        const words = label.count && shown > 1 ? countOf(shown, "moment") : wordsOf(label.bars, now);
+        const begun = label.bars.filter((bar) => now >= bar.from);
+        const shown = begun.length;
+        // The moment the time is read at. With reduced motion: the end of the newest bar that has started.
+        const at = whole ? Math.max(now, ...begun.map((bar) => bar.to)) : now;
+        const words = label.count && shown > 1 ? countOf(shown, "moment") : wordsOf(label.bars.filter((bar) => !whole || now >= bar.from), at);
         // A bar is drawn at least a few pixels wide, so its end is never left of that.
-        const end = Math.max(0, ...label.bars.filter((bar) => now >= bar.from).map((bar) => Math.max(bar.x * width + THIN, scale.place(bar.moment ? bar.from : Math.min(now, bar.to)) * width)));
+        const end = Math.max(0, ...begun.map((bar) => Math.max(bar.x * width + THIN, scale.place(bar.moment ? bar.from : Math.min(at, bar.to)) * width)));
         const key = `${words}|${end.toFixed(1)}`;
         if (label.said === key) continue;
         label.said = key;
